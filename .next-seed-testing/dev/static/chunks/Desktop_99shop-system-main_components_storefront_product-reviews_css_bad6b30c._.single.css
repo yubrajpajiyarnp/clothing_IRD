@@ -1,0 +1,122 @@
+/* [project]/Desktop/99shop-system-main/components/storefront/product-reviews.css [app-client] (css) */
+.product-reviews {
+  --review-border: var(--line, #dedbd4);
+  border-top: 1px solid var(--review-border);
+  overflow-wrap: anywhere;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+  padding-top: 1.5rem;
+}
+
+.product-reviews h2 {
+  margin: 0 0 .5rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.review-summary, .review-byline {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  display: flex;
+}
+
+.review-stars, .review-rating-options label {
+  color: #a15b12;
+}
+
+.review-form {
+  gap: .75rem;
+  max-width: 32rem;
+  margin: 1rem 0;
+  display: grid;
+}
+
+.review-form > label {
+  gap: .25rem;
+  font-weight: 600;
+  display: grid;
+}
+
+.review-form > label input, .review-form textarea {
+  border: 1px solid var(--review-border);
+  background: var(--paper, #fff);
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  border-radius: .5rem;
+  padding: .6rem;
+  font-weight: 400;
+  display: block;
+}
+
+.review-rating-options {
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.review-rating-options label {
+  cursor: pointer;
+  border-radius: .35rem;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.55rem;
+  display: grid;
+  position: relative;
+}
+
+.review-rating-options input {
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  position: absolute;
+  inset: 0;
+}
+
+.review-rating-options label:focus-within {
+  outline-offset: -2px;
+  outline: 2px solid;
+}
+
+.product-reviews button {
+  border: 1px solid var(--review-border);
+  background: var(--paper, #fff);
+  min-height: 44px;
+  color: inherit;
+  cursor: pointer;
+  border-radius: .5rem;
+  justify-self: start;
+  padding: .5rem .9rem;
+  font-weight: 650;
+}
+
+.product-reviews button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.review-list {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.review-list li {
+  border-top: 1px solid var(--review-border);
+  padding: .9rem 0;
+}
+
+.review-list li p {
+  white-space: pre-wrap;
+  margin: .3rem 0 0;
+}
+
+.review-error {
+  color: #a12935;
+}
+
+/*# sourceMappingURL=Desktop_99shop-system-main_components_storefront_product-reviews_css_bad6b30c._.single.css.map*/

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "2026-12-08-branches",
+    "date": "2026-12-08",
+    "title": "Branch switcher and branch billing",
+    "summary": "Choose a branch in the sidebar and bill from that branch's own stock and register.",
+    "added": [
+      "A branch switcher under the Admin Panel name shows your current branch and lists only the branches you may use. Headquarters can also choose All locations to view everything together.",
+      "Billing at a branch uses that branch's stock and takes cash on that branch's own register.",
+      "Each branch counts and closes its own register.",
+      "Give a store its own sales floor in Locations › Manage › Registers & stock, then transfer stock to it.",
+      "Registers added while a branch is selected belong to that branch."
+    ],
+    "improved": [
+      "Sales history, held sales and Registers & cash show only the selected branch.",
+      "The day's closing cash count covers the main store's registers. Branch cash is counted when each branch closes its register."
+    ],
+    "fixed": [
+      "Cashiers only see Goods receipts in the menu when they are allowed to record one, instead of opening a page that refuses them.",
+      "Opening the staff product preview without choosing a product now says what to do instead of showing an error.",
+      "Product pages no longer log a page-loading warning from the customer reviews section."
+    ],
+    "security": [
+      "Branch staff cannot see, open or complete other branches' sales.",
+      "Billing, holding a sale and register actions need one branch to be selected.",
+      "Once a second branch has stock or a register, pages not split by branch yet are open only to staff who cover every branch.",
+      "The POS will not switch branch while a bill has items."
+    ]
+  },
+  {
+    "id": "2026-12-07-workspace",
+    "date": "2026-12-07",
+    "title": "Storefront, payment and workspace updates",
+    "summary": "New tools for running the shop and keeping track of changes.",
+    "added": [
+      "Browse and search the admin Release Notes. The sidebar flags an update until you open it.",
+      "Contact your POS provider from the admin workspace.",
+      "Use a payment QR for the exact online order total and upload proof for staff review.",
+      "Receive transaction notifications with optional voice announcements.",
+      "Search the storefront and save products to a wishlist.",
+      "Signed-in customers can open Profile › My orders to see every order with product photos, payment status and delivery progress, without typing a tracking ID.",
+      "Every order has a delivery timeline: placed, confirmed, processing, packed, shipped, out for delivery and delivered, with the time each step happened.",
+      "Staff can add the delivery partner, courier tracking number and link, estimated delivery date, remarks, delays and messages the customer sees. The status history shows who made each change.",
+      "Customers with an email on their order get an email when it is packed, shipped, out for delivery, delayed, delivered or cancelled, if store email is set up.",
+      "Set up more locations under Locations & franchises: company stores, franchise stores, warehouses and temporary outlets, with franchise operators, their companies, regions and brands. Locations are suspended or archived, never deleted, and every change is recorded.",
+      "Choose which locations each staff member works in. Franchise owners see only their own stores, and the header location switcher only offers locations you are allowed to use."
+    ],
+    "improved": [
+      "Choose from four storefront templates and preview changes before publishing.",
+      "Switch the staff workspace between light and dark mode.",
+      "Financial reports, the general ledger, cash and bank books and the finance dashboard are easier to read and print, with owner and accountant views. Only the layout changed: every figure and calculation is the same as before."
+    ],
+    "fixed": [
+      "Unpaid online orders stay open when a stock hold or payment QR expires. Customers can request a new QR when stock is available.",
+      "Customers can pay by QR at online checkout again. The QR option was hidden by default."
+    ],
+    "security": [
+      "Restrict POS provider contact settings and access to administrators."
+    ]
+  },
+  {
+    "id": "2026-12-06-customer-profiles",
+    "date": "2026-12-06",
+    "title": "Customer profiles and product reviews",
+    "summary": "Customers can review products and get help recovering their accounts.",
+    "added": [
+      "Product reviews can show when the reviewer made a verified purchase."
+    ],
+    "improved": [
+      "Shop staff can choose which account recovery options are available to customers."
+    ],
+    "fixed": [
+      "The overview can load on newly created local databases."
+    ],
+    "security": [
+      "Strengthened safeguards for customer account recovery and guest order tracking."
+    ]
+  },
+  {
+    "id": "2026-09-27-online-and-warranty",
+    "date": "2026-09-27",
+    "title": "Online orders and warranties",
+    "summary": "The storefront supports ordering for pickup or delivery, and customers can request warranty service.",
+    "added": [
+      "Publish products online and accept pickup or delivery orders.",
+      "Hold stock while an online order is being confirmed.",
+      "Review warranty claims and track inspections, repairs and replacements."
+    ],
+    "improved": [],
+    "fixed": [],
+    "security": [
+      "Guest order details are restricted to shoppers who can verify the order."
+    ]
+  },
+  {
+    "id": "2026-09-26-catalog-and-stock",
+    "date": "2026-09-26",
+    "title": "Catalog pricing and stock accuracy",
+    "summary": "More ways to manage product prices, with fixes for serialized returns and stock costing.",
+    "added": [
+      "Set price lists by sales channel, set wholesale prices and import catalog changes by CSV."
+    ],
+    "improved": [
+      "Create product variants in groups and assign internal barcodes."
+    ],
+    "fixed": [
+      "Corrected stock valuation rounding that could cause small discrepancies in the accounts.",
+      "Corrected how serialized items are tracked when returned and sold again."
+    ],
+    "security": []
+  }
+]

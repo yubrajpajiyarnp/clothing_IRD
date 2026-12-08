@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///Users/yubrajpajiyar/Desktop/99shop-system-main/app/store/loading.js"],"sourcesContent":["'use client';\n\n// Staff and cart screens show this while they load. The public storefront has\n// no loading boundary on purpose: it renders complete, and a missing page can\n// still answer with a real 404 status.\nexport default function Loading() {\n  return (\n    <div className=\"min-h-[40vh] flex items-center justify-center p-8 text-sm text-muted-foreground\">\n      Loading…\n    </div>\n  );\n}\n"],"names":[],"mappings":";;;;;AAAA;;AAKe,SAAS;IACtB,qBACE,oOAAC;QAAI,WAAU;kBAAkF;;;;;;AAIrG;KANwB"}}]
+}

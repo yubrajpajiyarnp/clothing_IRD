@@ -1,0 +1,167 @@
+/* [project]/Desktop/99shop-system-main/components/support/support-widget.css [app-client] (css) */
+.support-control {
+  z-index: 40;
+  top: clamp(56px, calc(var(--support-height)  - 22px), calc(100dvh - 108px));
+  right: env(safe-area-inset-right, 0px);
+  color: #17201b;
+  --support-surface: #fff;
+  --support-border: #d6ddd8;
+  --support-hover: #edf5ef;
+  width: 44px;
+  font: 400 14px / 1.4 system-ui, sans-serif;
+  position: fixed;
+}
+
+.dark .support-control {
+  color: #edf3ee;
+  --support-surface: #1c251f;
+  --support-border: #4c5b51;
+  --support-hover: #34443a;
+}
+
+.support-control button {
+  cursor: pointer;
+}
+
+.support-control :focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid;
+}
+
+.support-control .support-trigger {
+  border: 1px solid var(--support-border);
+  background: var(--support-color);
+  width: 44px;
+  height: 44px;
+  color: var(--support-ink);
+  border-radius: 12px 0 0 12px;
+  place-items: center;
+  display: grid;
+  box-shadow: 0 2px 8px #0003;
+}
+
+.support-control .support-trigger:focus-visible {
+  outline: 2px solid var(--support-ink);
+  outline-offset: -5px;
+}
+
+.support-panel {
+  width: min(290px, calc(100vw - 64px - env(safe-area-inset-right, 0px)));
+  max-height: min(calc(var(--support-height)  - 30px), calc(100dvh - 85px));
+  overscroll-behavior: contain;
+  border: 1px solid var(--support-border);
+  background: var(--support-surface);
+  overflow-wrap: anywhere;
+  border-radius: 14px;
+  padding: 12px;
+  position: absolute;
+  bottom: -4px;
+  right: 52px;
+  overflow: auto;
+  box-shadow: 0 8px 28px #0003;
+}
+
+.support-panel-header {
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.support-panel-header h2 {
+  font: inherit;
+  flex: 1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.support-panel-header img {
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.support-panel-header button {
+  border-radius: 8px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  display: grid;
+}
+
+.support-panel p {
+  white-space: pre-line;
+  margin: 8px 0;
+}
+
+.support-category {
+  gap: 4px;
+  margin: 8px 0;
+  display: grid;
+}
+
+.support-category select {
+  border: 1px solid var(--support-border);
+  background: var(--support-surface);
+  border-radius: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px;
+}
+
+.support-actions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-actions a, .support-actions span {
+  min-height: 42px;
+  color: inherit;
+  border-radius: 8px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  text-decoration: none;
+  display: flex;
+}
+
+.support-actions svg {
+  flex: none;
+}
+
+.support-actions a:hover, .support-panel-header button:hover {
+  background: var(--support-hover);
+}
+
+@media (max-width: 480px) {
+  .support-panel {
+    width: min(290px, calc(100vw - 24px - env(safe-area-inset-right, 0px)));
+    max-height: min(calc(var(--support-height)  - 89px), calc(100dvh - 180px));
+    bottom: 52px;
+    right: 8px;
+  }
+}
+
+.support-control.support-preview {
+  border: 1px solid var(--support-border);
+  border-radius: 12px;
+  justify-items: end;
+  gap: 8px;
+  width: auto;
+  padding: 12px;
+  display: grid;
+  position: static;
+}
+
+.support-preview .support-panel {
+  width: min(290px, 100%);
+  max-height: 360px;
+  position: static;
+}
+
+@media print {
+  .support-control {
+    display: none;
+  }
+}
+
+/*# sourceMappingURL=Desktop_99shop-system-main_components_support_support-widget_css_bad6b30c._.single.css.map*/

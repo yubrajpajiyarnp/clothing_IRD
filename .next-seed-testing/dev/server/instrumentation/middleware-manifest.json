@@ -1,0 +1,12 @@
+{
+  "sorted_middleware": [],
+  "middleware": {},
+  "instrumentation": {
+    "files": [
+      "server/edge/chunks/Desktop_99shop-system-main_a446795e._.js",
+      "server/edge/chunks/turbopack-Desktop_99shop-system-main_edge-wrapper_8744eaab.js"
+    ],
+    "name": "instrumentation"
+  },
+  "functions": {}
+}

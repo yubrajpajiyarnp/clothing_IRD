@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///Users/yubrajpajiyar/Desktop/99shop-system-main/app/login/layout.jsx"],"sourcesContent":["// The sign-in screen is for staff only.\nexport const metadata = { title: 'Staff sign in', robots: { index: false, follow: false } };\n\nexport default function LoginLayout({ children }) {\n  return children;\n}\n"],"names":[],"mappings":"AAAA,wCAAwC;;;;;;;AACjC,MAAM,WAAW;IAAE,OAAO;IAAiB,QAAQ;QAAE,OAAO;QAAO,QAAQ;IAAM;AAAE;AAE3E,SAAS,YAAY,EAAE,QAAQ,EAAE;IAC9C,OAAO;AACT"}}]
+}

@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///Users/yubrajpajiyar/Desktop/99shop-system-main/instrumentation.js"],"sourcesContent":["/**\n * Keep Next instrumentation side-effect free. The cPanel Node entrypoint\n * (server.js) runs the PostgreSQL startup diagnostic before it starts listening;\n * importing the Node-only `pg` driver here would also bundle it for Edge.\n */\nexport function register() {}\n"],"names":[],"mappings":"AAAA;;;;CAIC;;;;AACM,SAAS,YAAY"}}]
+}
