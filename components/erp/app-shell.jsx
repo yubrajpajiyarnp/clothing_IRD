@@ -149,6 +149,7 @@ const adminNav = [
     { name: 'General settings', href: '/admin/settings', icon: Settings },
     { name: 'Integration', href: '/admin/integrations', icon: Plug, roles: ['admin'] },
     { name: 'Notification settings', href: '/admin/notification-settings', icon: Volume2, roles: ['admin'], advanced: true },
+    { name: 'System Switch', href: '/admin/system-switch', icon: ShieldCheck, roles: ['admin'] },
   ] },
   { name: 'Release Notes', href: releaseNotesPath, icon: NotebookText, roles: ['admin'] },
 ];

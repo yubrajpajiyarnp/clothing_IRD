@@ -145,16 +145,16 @@ export default function ExecutiveDashboard() {
   ].filter((item) => item.show);
 
   const kpiTiles = k ? [
-    { icon: CircleDollarSign, tone: 'bg-indigo-50 text-indigo-600', label: network ? 'Network net sales' : 'Net sales', value: money(k.netSales), href: '/admin/retail-sales-history', hint: 'Completed sales after discounts, less posted returns' },
-    { icon: TrendingUp, tone: 'bg-emerald-50 text-emerald-600', label: `Gross profit${k.marginPercent != null && k.grossProfit != null ? ` · ${k.marginPercent}%` : ''}`, value: money(k.grossProfit), href: can('retail_sale.view_profit') ? '/admin/financial-reports' : undefined },
-    { icon: Receipt, tone: 'bg-sky-50 text-sky-600', label: 'Bills', value: count(k.bills), href: '/admin/retail-sales-history' },
-    { icon: ShoppingCart, tone: 'bg-violet-50 text-violet-600', label: 'Average bill', value: money(k.averageOrder) },
-    { icon: CreditCard, tone: 'bg-fuchsia-50 text-fuchsia-600', label: 'Digital payments', value: money(k.digital) },
-    { icon: Banknote, tone: 'bg-teal-50 text-teal-600', label: 'Cash received', value: money(k.cash) },
-    { icon: RotateCcw, tone: 'bg-amber-50 text-amber-600', label: `Returns · ${count(k.returnCount)}`, value: money(k.returns), href: '/admin/retail-returns' },
+    { id: 'net-sales', icon: CircleDollarSign, tone: 'bg-indigo-50 text-indigo-600', label: network ? 'Network net sales' : 'Net sales', value: money(k.netSales), href: '/admin/retail-sales-history', hint: 'Completed sales after discounts, less posted returns' },
+    { id: 'gross-profit', icon: TrendingUp, tone: 'bg-emerald-50 text-emerald-600', label: `Gross profit${k.marginPercent != null && k.grossProfit != null ? ` · ${k.marginPercent}%` : ''}`, value: money(k.grossProfit), href: can('retail_sale.view_profit') ? '/admin/financial-reports' : undefined },
+    { id: 'bills', icon: Receipt, tone: 'bg-sky-50 text-sky-600', label: 'Bills', value: count(k.bills), href: '/admin/retail-sales-history' },
+    { id: 'average-bill', icon: ShoppingCart, tone: 'bg-violet-50 text-violet-600', label: 'Average bill', value: money(k.averageOrder) },
+    { id: 'digital', icon: CreditCard, tone: 'bg-fuchsia-50 text-fuchsia-600', label: 'Digital payments', value: money(k.digital) },
+    { id: 'cash', icon: Banknote, tone: 'bg-teal-50 text-teal-600', label: 'Cash received', value: money(k.cash) },
+    { id: 'returns', icon: RotateCcw, tone: 'bg-amber-50 text-amber-600', label: `Returns · ${count(k.returnCount)}`, value: money(k.returns), href: '/admin/retail-returns' },
     network
-      ? { icon: Building2, tone: 'bg-gray-100 text-gray-700', label: 'Active branches', value: `${count(data.leaders?.activeBranches)} / ${count(data.scope?.branch_count)}` }
-      : { icon: Package, tone: 'bg-gray-100 text-gray-700', label: 'Items sold', value: count(k.items) },
+      ? { id: 'branches', icon: Building2, tone: 'bg-gray-100 text-gray-700', label: 'Active branches', value: `${count(data.leaders?.activeBranches)} / ${count(data.scope?.branch_count)}` }
+      : { id: 'items', icon: Package, tone: 'bg-gray-100 text-gray-700', label: 'Items sold', value: count(k.items) },
   ] : [];
 
   return <AdminLayout>
@@ -203,8 +203,8 @@ export default function ExecutiveDashboard() {
       <section aria-labelledby="kpi-title">
         <h2 id="kpi-title" className="mb-3 text-xs font-extrabold uppercase tracking-widest text-gray-500">{rangeLabel}{network ? ' · all branches' : ''}</h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          {(busy ? Array.from({ length: 8 }, (_, i) => ({ key: i, icon: CircleDollarSign, tone: 'bg-gray-50 text-gray-300', label: ' ' })) : kpiTiles)
-            .map((tile, i) => <Kpi key={tile.label + i} {...tile} loading={busy} />)}
+          {(busy ? Array.from({ length: 8 }, (_, i) => ({ id: `placeholder-${i}`, icon: CircleDollarSign, tone: 'bg-gray-50 text-gray-300', label: ' ' })) : kpiTiles)
+            .map(({ id, ...tile }) => <Kpi key={id} {...tile} loading={busy} />)}
         </div>
       </section>
 

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDown, Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { categoryHref } from '@/lib/storefront-links.js';
-import { readBag } from '@/lib/store-bag.js';
+import { readBag, writeBag } from '@/lib/store-bag.js';
+import { clearCheckoutDraft, saveAccountBag } from '@/lib/store-account-cart.js';
+import { signInHref } from '@/lib/store-return-path.js';
 import { WISHLIST_EVENT, readWishlist } from '@/lib/store-wishlist.js';
 import { WhatsappIcon } from './icons.jsx';
 
@@ -174,6 +176,7 @@ export default function SiteHeader({ categories = [], content = {}, onlineEnable
  * the account links; signing out uses the existing storefront logout.
  */
 function ProfileMenu({ onlineEnabled }) {
+  const pathname = usePathname() || '/';
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState(undefined);
   const ref = useRef(null);
@@ -189,6 +192,8 @@ function ProfileMenu({ onlineEnabled }) {
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open, customer]);
   const signOut = async () => {
+    // The bag is kept in the account and then cleared from this device; if saving fails it stays here.
+    try { await saveAccountBag(); writeBag([]); clearCheckoutDraft(); } catch { /* keep the bag on this device */ }
     await fetch('/api/storefront/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
     setCustomer(null);
     setOpen(false);
@@ -203,7 +208,7 @@ function ProfileMenu({ onlineEnabled }) {
       {open && (
         <div className="sf-profile-menu" id="sf-profile-menu" role="menu" aria-label="Profile">
           <p className="sf-profile-who">{customer === undefined ? 'Loading…' : customer ? `Hello, ${customer.name}` : 'Welcome'}</p>
-          {customer ? item('/store/account', 'My profile') : item('/store/account', 'Sign in or create a profile')}
+          {customer ? item('/store/account', 'My profile') : item(signInHref(pathname), 'Sign in or create a profile')}
           {item('/store/account/orders', 'My orders')}
           {onlineEnabled && item('/store/orders?track=1', 'Track orders')}
           {item('/wishlist', 'Wishlist')}

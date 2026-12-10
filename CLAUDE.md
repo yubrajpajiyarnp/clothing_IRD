@@ -415,6 +415,14 @@ Versioned warranty policies, warranty snapshots frozen at sale, eligibility engi
 - **Who takes part:** company branches of the main entity only; franchise branches are refused.
 - **Schema, release and tests:** migration `021`. Release 1.9.0. Tests: `inter-branch.test.js` (6).
 
+### System Switch, PAN → VAT / IRD control plane (2026-12-10)
+
+- Settings › System Switch (`lib/tax-switch.js`, `/api/admin/system-switch`, migration `022`; SQLite uses `ensureTaxSwitchSchema`). HQ admins request the switch, accept the legal warning (statements plus `CONFIRM VAT SWITCH`), submit the application and upload documents. Documents are vault-encrypted in the database.
+- Tax registration, IRD authorization, CBMS, listing, readiness and activation are separate states. They change only through Ed25519-signed Aayatra decisions (`scripts/aayatra-decision.mjs`, `AAYATRA_DECISION_PUBLIC_KEYS`), bound to installation, entity and application, with an expiry and a single-use nonce.
+- **Activation is impossible in this version** (`FISCAL_ENGINE.ready = false`): the IRD 2082 procedure and CBMS spec could not be verified, so no fiscal numbering, format, QR or CBMS rule was invented. Billing stays PAN.
+- Legal safeguard: `checkoutSale` calls `assertBillingAllowed`, which refuses invoices (409 `vat_activation_required`) once verified VAT registration is in force and VAT billing is not active.
+- Events, acknowledgements, documents and decisions are append-only (DB triggers), and events are hash-chained. Matrix and gaps: `docs/IRD_COMPLIANCE.md`. Release 1.15.0. Tests: `tax-switch.test.js` (7).
+
 ### Staff primary branch (2026-12-10)
 
 - People › Staff (`/admin/employees`): a required Assigned branch on create and an optional move on edit (`lib/locations/staff-branch.js`). No migration: the primary branch is the staff member's `location_access` location grant with `is_primary = 1`, and moves are logged in `location_audit_log` (`entity_type 'staff_primary_branch'`, with from, to, effective date and reason).
@@ -445,9 +453,18 @@ Versioned warranty policies, warranty snapshots frozen at sale, eligibility engi
   - The legacy JSON history was migrated with its dates and wording, and no versions were made up. The page and the sidebar "New" dot now read the API.
   - Policy: `docs/RELEASE_NOTES_ARCHIVE.md`. Tests: `tests/unit/release-notes.test.js` (7).
 
+### Customer sign-in at checkout and saved bag (2026-12-10)
+
+- **Bag on the server.** `retail_customer_carts` (migration `023`; SQLite via `ensureCustomerCartSchema`), one row per customer with lines, coupon and a `version`. `lib/store-customer-cart.js`: `mergeCustomerCart` (max quantity per variant+branch, so repeat merges never double; guest coupon wins; one transaction, row locked) and `saveCustomerCart` (optimistic version, 409 returns the current cart). Lines go through the same validation as the bag; prices and stock are still only quoted by `quoteOnlineCart`.
+- **API.** `/api/storefront/cart` (GET/POST) and `cart-merge` need a customer session (401 otherwise, the device bag is kept). The saved cart is cleared only after `orders` succeeds. `session` returns `profiles_enabled`. On Postgres without `023` the cart routes return 503 and the bag stays on the device.
+- **Return path.** `lib/store-return-path.js` `safeReturnPath` allows same-origin storefront paths only (no `//`, backslash, control chars, or `/store/account` loop); `signInHref(next, mode)`.
+- **Client.** `lib/store-account-cart.js` (merge/save with retry, checkout draft in `shop99_checkout_draft`). The cart page shows a loading state instead of an empty-bag flash, a sign-in box for guests, and sync error/expired notices. Sign-out keeps the device bag unless it was saved first. Password reset is still staff-assisted (existing recovery channels).
+- **Release 1.16.0. Tests:** `store-customer-cart.test.js` (8); browser-checked on a copy DB (register/login return to `/store/cart`, refresh, wrong password keeps bag, second device merge, `//` redirect refused).
+- **Profiles off = guest mode (2026-12-10, release 1.17.0).** `customer_profiles_enabled` is the one switch. Off: `placePublicOrder` accepts guest orders even when `retail_online_settings.guest_enabled = 0`, `isOnlineOrderingEnabled` shows ordering, `cart`/`cart-merge` return 404 like the other profile actions, and `storeIdentity` already ignores customer cookies. `session` now sets a guest cookie for every visitor (not only when no owner), so an order placed after a mid-session switch is a normal guest order. The cart page re-reads the session when a sync is refused and continues as a guest with the bag kept. Accounts, saved bags and history are never deleted; guest orders are never linked to accounts. Tests: `store-customer-cart.test.js` (11), including staff confirm and fulfil of a guest order (stock, sale, balanced journal).
+
 ## Current status (2026-12-08)
 
-- `npm run test:unit`: **474 / 474 pass** (2026-12-10). `retail-public-security.test.js` was updated: a lapsed online-order hold no longer shows `EXPIRED`, because confirm, fulfil and payment renew it (`renewOrderReservation`).
+- `npm run test:unit`: **492 / 492 pass** (2026-12-10). `retail-public-security.test.js` was updated: a lapsed online-order hold no longer shows `EXPIRED`, because confirm, fulfil and payment renew it (`renewOrderReservation`).
 - 2026-12-08 full-system check on a copy of the dev DB:
   - business flow through the APIs (stale day close, next day, cash, split, retry, hold/cancel, return, void, expense, reports, day close), with journals balanced, stock = movement ledger and carrying value = GL 1210;
   - browser crawl of every storefront, admin and cashier page.
@@ -457,5 +474,5 @@ Versioned warranty policies, warranty snapshots frozen at sale, eligibility engi
 - Integration (Postgres) and E2E suites were not run in this pass. `tests/e2e/phase2b-store.spec.js` looks for `.store-order-status`, which no component renders (already stale before the redesign).
 - `npm run build` passes, and `npm run lint` reports 0 errors.
 - Notifications: API, stream and permission checks were smoke-tested on SQLite. Migrations `009`–`013` have not been run against Postgres yet, and spoken output has not been checked in a real browser or on real hardware.
-- Migrations `015`–`021` have not been run against PostgreSQL yet.
+- Migrations `015`–`023` have not been run against PostgreSQL yet.
 - Open items carried over from the phase records: the full Settings Center and Team & Role Center, modern Expenses and Banking workspaces, and six-persona browser acceptance. XLSX import is not enabled. No live payment provider is connected: QR payments are verified by staff (Dynamic QR). Fonepay and NEPALPAY are configuration only, and automatic verification has been tested only with a mock provider. Generated QRs have not been scanned with real banking or wallet apps. Multi-location: Phases 1–2 and part of Phase 3 (branch billing, registers and POS stock). Other modules are not split by branch.

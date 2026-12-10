@@ -10,6 +10,7 @@ import { branchAvailability } from '@/lib/clubbing.js';
 import { storeIdentity,publicBody,rateLimitStore,newSecret,cookieOptions,customerSession,cookieValue,hashToken,registerCustomerProfile,resetCustomerProfilePassword,saveProfileRecoveryPhone } from '@/lib/retail-public-security.js';
 import { publicOrder,publicOrderList,placePublicOrder,cancelPublicOrder,repricePublicOrder,trackPublicOrder,resolvePublicOrder } from '@/lib/retail-public-orders.js';
 import { ensureOrderTrackingSchemaOnce } from '@/lib/retail-order-tracking.js';
+import { getCustomerCart,mergeCustomerCart,saveCustomerCart,clearCustomerCart } from '@/lib/store-customer-cart.js';
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
 const failure=error=>reply({error:error.status?error.message:'Could not complete this request.'},error.status||500);
 const profileActionLimits = { account: 60, register: 15, 'reset-password': 30, 'recovery-phone': 30 };
@@ -24,8 +25,11 @@ export async function GET(request,context){
     const identity=await storeIdentity(db,request);
     if(action==='catalog')return reply(await publicCatalog(db,Object.fromEntries(params),identity));
     if(action==='product')return reply(await publicProduct(db,params.get('slug'),{page:params.get('page'),customerId:identity.customerId}));
-    if(action==='session'){const response=reply({customer:identity.account});if(!identity.ownerHash)response.cookies.set('shop99_guest',newSecret(),{...cookieOptions,maxAge:30*86400});return response;}
+    // Every visitor keeps a guest cookie, so an order still works as a guest if customer profiles are switched off mid-session.
+    if(action==='session'){const response=reply({customer:identity.account,profiles_enabled:await customerProfilesEnabled(db)});if(!cookieValue(request,'shop99_guest'))response.cookies.set('shop99_guest',newSecret(),{...cookieOptions,maxAge:30*86400});return response;}
     // A signed-in profile may open any order it owns; ownership is checked in SQL.
+    // The signed-in customer's saved bag (their own only: keyed by the session's customer).
+    if(action==='cart'){if(!await customerProfilesEnabled(db))throw commerceError('Not found.',404);if(!identity.customerId)throw commerceError('Sign in to see your saved bag.',401);return reply(await getCustomerCart(db,identity.customerId));}
     if(action==='order')return reply(await publicOrder(db,params.get('id'),identity,{account:true}));
     if(action==='track')return reply(await trackPublicOrder(db,{order_number:params.get('order_number'),phone:params.get('phone')}));
     if(action==='history'){
@@ -124,7 +128,18 @@ export async function POST(request,context){
     }
     await rateLimitStore(db,'owner:'+identity.ownerHash+':'+action,action==='orders'?5:60);
     if(action==='quote')return reply(await quoteOnlineCart(db,body,identity));
-    if(action==='orders')return reply(await placePublicOrder(db,body,identity),201);
+    if(action==='cart-merge'||action==='cart'){
+      if(!await customerProfilesEnabled(db))throw commerceError('Not found.',404);
+      if(!identity.customerId)throw commerceError('Your sign-in has expired. Your bag is kept on this device.',401);
+      try{return reply(action==='cart-merge'?await mergeCustomerCart(db,identity.customerId,body):await saveCustomerCart(db,identity.customerId,body));}
+      catch(error){if(error.cart)return reply({error:error.message,cart:error.cart},409);throw error;}
+    }
+    if(action==='orders'){
+      const order=await placePublicOrder(db,body,identity);
+      // Only after the order is confirmed: the account bag empties (a failure here never fails the order).
+      if(identity.customerId)await clearCustomerCart(db,identity.customerId).catch(()=>{});
+      return reply(order,201);
+    }
     if(action==='cancel')return reply(await cancelPublicOrder(db,body.id,identity));
     if(action==='reprice')return reply(await repricePublicOrder(db,body,identity));
     if(action==='return-request'){

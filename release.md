@@ -15,6 +15,43 @@ How to write a release (see docs/RELEASE_NOTES_ARCHIVE.md):
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-10 - Guest checkout when customer profiles are off
+
+### Changed
+- When customer profiles are switched off (Customers › Profile settings), the online shop works in guest checkout mode: customers browse, fill the bag and order without an account, and the sign-in, register and profile links are hidden. This now applies even if "Allow guest checkout" is off, so the shop never shows "Checkout is currently unavailable" just because profiles are off.
+- Switching profiles off while a customer is signed in or checking out lets them carry on as a guest with the same bag. Their saved account bag, account and order history are kept, and no account details are shown while profiles are off.
+- Switching profiles back on restores sign-in, registration and saved bags. Guest orders stay guest orders and are never turned into customer profiles.
+
+### Security
+- Saved-bag, sign-in, registration and profile requests are refused by the server while customer profiles are off, not only hidden on screen.
+
+## [1.16.0] - 2026-12-10 - Sign in at checkout without losing the bag
+
+### Added
+- Bag & checkout offers "Sign in" and "Create a profile" to shoppers who are not signed in. After signing in or registering, the customer comes straight back to checkout with the same bag.
+- A signed-in customer's bag is saved to their profile, so it is still there after a refresh, on another device, or after signing in again. A guest bag is combined with the saved one without doubling quantities.
+- The coupon, delivery or pickup choice and pickup branch are remembered while the customer signs in.
+
+### Changed
+- The bag shows "Loading your bag…" while it loads instead of briefly showing an empty bag.
+- If saving the bag to the profile fails, or the sign-in has expired, the bag stays on the device and a clear message offers "Try again" or "Sign in again".
+- Signing out keeps the bag on the device unless it was first saved to the profile.
+
+### Fixed
+- The saved bag is emptied only after an order is confirmed. A failed or refused order leaves it as it was.
+
+## [1.15.0] - 2026-12-10 - System Switch (VAT / IRD request)
+
+### Added
+- Settings › System Switch shows your billing setup: billing mode, registered business, tax registration, IRD electronic billing authorization, CBMS connection, Aayatra activation, activation date, software version and IRD listing. Each is shown separately.
+- Headquarters administrators can request a switch from PAN billing to VAT / IRD billing. A full legal warning page comes first. You must tick every statement and type CONFIRM VAT SWITCH, and your acknowledgement is kept permanently.
+- An activation application with secure document upload. Documents are encrypted and can be opened only by headquarters administrators. Status timeline, prerequisite checklist and full status history.
+- Aayatra decisions arrive as signed records. The system checks that each one is genuine, meant for this installation and business, not expired and never used before.
+
+### Changed
+- Nothing about billing changes. Requesting, accepting the warning, uploading documents or receiving decisions does not switch on VAT. VAT / IRD invoicing (fiscal numbering, invoice format, fiscal QR, CBMS) is not built yet, so VAT billing cannot be activated in this version. This software is not IRD-listed or IRD-certified.
+- If Aayatra has verified that your business is VAT registered and the registration date has passed, the system stops issuing non-VAT bills, as the law requires. Use an authorized billing method until VAT billing is activated.
+
 ## [1.14.0] - 2026-12-10 - Branch for each employee
 
 ### Added
