@@ -3,6 +3,12 @@
 /**
  * POS product browser: Category → Subcategory → … → Product → Size.
  *
+ * Collections (top categories that hold sub-categories, such as Women or Men)
+ * are pill filters above the grid. "All" shows every collection's
+ * sub-categories at once; a filter shows only its own. The breadcrumb path is
+ * kept relative to the selected filter. Changing the filter resets the path,
+ * never the bill.
+ *
  * One screen at a time inside the billing workspace. Tapping an available size
  * adds that exact SKU to the bill (same cart path as a barcode scan) and stays
  * on the size screen. Back goes up one step; Next returns to the top
@@ -19,7 +25,9 @@ const COLOUR = /colou?r|shade/i;
 const FULL_SIZE = { XXS: 'Extra Small', XS: 'Extra Small', S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra Large', XXL: 'Double XL', '2XL': 'Double XL', XXXL: 'Triple XL', '3XL': 'Triple XL', '4XL': '4X Large', FS: 'Free Size' };
 
 export default function PosCatalog({ controllerRef, inCart = {}, onAdd, disabled = false }) {
-  const [path, setPath] = useState([]); // [{ id, name }]
+  const [filter, setFilter] = useState('all'); // 'all' or a collection category id
+  const [filters, setFilters] = useState([]); // [{ id, name }]
+  const [path, setPath] = useState([]); // [{ id, name }] below the filter
   const [productId, setProductId] = useState(null);
   const [level, setLevel] = useState({ key: null, data: null, error: '' });
   const [item, setItem] = useState({ id: null, data: null, error: '' });
@@ -27,7 +35,10 @@ export default function PosCatalog({ controllerRef, inCart = {}, onAdd, disabled
   const [added, setAdded] = useState(null); // variant id just added (brief tick)
   // A product opened from search moves the breadcrumb to its own category, so Back shows its siblings.
   const followProduct = useRef(false);
-  const key = path.length ? String(path[path.length - 1].id) : 'root';
+  const key = path.length ? String(path[path.length - 1].id) : `root:${filter}`;
+  const filtersRef = useRef(filters);
+  const filterRef = useRef(filter);
+  useEffect(() => { filtersRef.current = filters; filterRef.current = filter; }, [filters, filter]);
 
   // The POS opens a product from search, and resets the browser after a sale.
   useEffect(() => {
@@ -40,8 +51,13 @@ export default function PosCatalog({ controllerRef, inCart = {}, onAdd, disabled
 
   useEffect(() => {
     let live = true;
-    apiJson(`/api/admin/pos/catalog${key === 'root' ? '' : `?category=${encodeURIComponent(key)}`}`)
-      .then((data) => { if (live) setLevel({ key, data, error: '' }); })
+    const query = key === 'root:all' ? '?view=collections' : `?category=${encodeURIComponent(key.startsWith('root:') ? key.slice(5) : key)}`;
+    apiJson(`/api/admin/pos/catalog${query}`)
+      .then((data) => {
+        if (!live) return;
+        if (key === 'root:all') setFilters(data.filters || []);
+        setLevel({ key, data, error: '' });
+      })
       .catch((e) => { if (live) setLevel({ key, data: null, error: e.error || 'Could not load this category.' }); });
     return () => { live = false; };
   }, [key]);
@@ -53,7 +69,19 @@ export default function PosCatalog({ controllerRef, inCart = {}, onAdd, disabled
       .then((data) => {
         if (!live) return;
         setItem({ id: productId, data, error: '' });
-        if (followProduct.current) { followProduct.current = false; setPath(data.product.path || []); }
+        if (followProduct.current) {
+          followProduct.current = false;
+          // Show the product under its own collection: stay on "All" or switch to that collection.
+          const full = data.product.path || [];
+          const top = full[0] && filtersRef.current.find((f) => Number(f.id) === Number(full[0].id));
+          if (top) {
+            if (filterRef.current !== 'all' && Number(filterRef.current) !== Number(top.id)) setFilter(top.id);
+            setPath(full.slice(1));
+          } else {
+            if (filterRef.current !== 'all') setFilter('all');
+            setPath(full);
+          }
+        }
       })
       .catch((e) => { if (live) setItem({ id: productId, data: null, error: e.error || 'Could not load this product.' }); });
     return () => { live = false; };
@@ -64,6 +92,7 @@ export default function PosCatalog({ controllerRef, inCart = {}, onAdd, disabled
     setPath((p) => p.slice(0, -1));
   };
   const next = () => { setProductId(null); setPath([]); };
+  const chooseFilter = (value) => { setFilter(value); setProductId(null); setPath([]); };
   const openCategory = (c) => setPath((p) => [...p, { id: c.id, name: c.name }]);
   const atRoot = !productId && !path.length;
   const product = productId && item.id === productId ? item.data : null;
@@ -79,9 +108,21 @@ export default function PosCatalog({ controllerRef, inCart = {}, onAdd, disabled
     setTimeout(() => setAdded((v) => (v === variant.id ? null : v)), 1200);
   };
 
-  const crumbs = [{ id: 'root', name: 'All categories' }, ...path];
+  const filterName = filter === 'all' ? 'All' : filters.find((f) => Number(f.id) === Number(filter))?.name || 'Categories';
+  const crumbs = [{ id: 'root', name: filterName }, ...path];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {filters.length > 0 && (
+        <div role="group" aria-label="Collection filter" className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-3 [scrollbar-width:none] sm:px-5">
+          {[{ id: 'all', name: 'All' }, ...filters].map((f) => {
+            const active = String(f.id) === String(filter);
+            return <button key={f.id} type="button" aria-pressed={active} onClick={() => chooseFilter(f.id)}
+              className={`h-10 shrink-0 rounded-full border px-5 text-sm font-semibold transition active:scale-[0.97] ${active ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
+              {f.name}
+            </button>;
+          })}
+        </div>
+      )}
       <nav aria-label="Product categories path" className="flex shrink-0 items-center gap-1 overflow-x-auto px-3 pt-3 text-sm sm:px-5">
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1 && !productId;

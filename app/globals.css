@@ -4,6 +4,24 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Aayatra brand palette (parent company). Reusable tokens: bg-brand-charcoal,
+     text-brand-teal, bg-brand-mint-light … First used by Branch Management. */
+  --brand-charcoal: #161e24;
+  --brand-charcoal-hover: #222d35;
+  --brand-on-charcoal: #ffffff;
+  --brand-mint: #79ceb5;
+  --brand-mint-hover: #66c2a7;
+  --brand-on-mint: #161e24;
+  --brand-gold: #f4c65d;
+  --brand-on-gold: #161e24;
+  --brand-cloud: #f4f6f8;
+  --brand-teal: #237d6a;
+  --brand-mint-light: #ddf4ec;
+  --brand-mint-soft: #eaf8f2;
+  --brand-sidebar-dark: #1b232b;
+  --brand-muted: #6b7280;
+  --brand-divider: #d9e1e7;
+
   /* Primary Brand Colors - Deep Navy & Teal */
   --background: oklch(0.98 0.002 0);
   --foreground: oklch(0.15 0.01 240);
@@ -87,6 +105,21 @@
 }
 
 @theme inline {
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-charcoal-hover: var(--brand-charcoal-hover);
+  --color-brand-on-charcoal: var(--brand-on-charcoal);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-mint-hover: var(--brand-mint-hover);
+  --color-brand-on-mint: var(--brand-on-mint);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-on-gold: var(--brand-on-gold);
+  --color-brand-cloud: var(--brand-cloud);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-mint-light: var(--brand-mint-light);
+  --color-brand-mint-soft: var(--brand-mint-soft);
+  --color-brand-sidebar-dark: var(--brand-sidebar-dark);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-divider: var(--brand-divider);
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
   --color-background: var(--background);
@@ -601,3 +634,146 @@ html.dark:has(.erp-app) :where(input, select, textarea) { color: var(--erp-text)
 @keyframes pos-flash { from { background-color: var(--erp-accent-soft); } to { background-color: transparent; } }
 .pos-flash { animation: pos-flash 1.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .pos-flash { animation: none; background-color: var(--erp-accent-soft); } }
+
+/* Aayatra brand tokens in staff dark mode: charcoal surfaces, mint stays the
+   accent, light-mint tiles become deep teal with mint icons (contrast >= 4.5:1). */
+html.dark:has(.erp-app) {
+  --brand-charcoal: #1a242b;
+  --brand-charcoal-hover: #24313a;
+  --brand-cloud: var(--erp-surface-canvas);
+  --brand-teal: #79ceb5;
+  --brand-mint-light: #14322b;
+  --brand-divider: #34414b;
+}
+
+/* ---------------------------------------------------------------------------
+   Aayatra admin sidebar (2026-12-10). Presentation only: remaps the sidebar's
+   own --erp-* tokens to the brand palette, scoped to the desktop sidebar and
+   the mobile drawer, so menus, dialogs and pages keep their colours.
+   Active = light-mint pill + deep-teal text + 3px teal bar + weight (not colour alone).
+   ------------------------------------------------------------------------- */
+.erp-sidebar, .erp-mobile-nav {
+  /* Always dark (both app themes): Aayatra charcoal. */
+  --sb-surface: var(--brand-charcoal);
+  --sb-raised: var(--brand-sidebar-dark);
+  --sb-text: #e8eef0;
+  --sb-text-soft: #d3dde1;
+  --sb-icon: #a7b8be;
+  --sb-label: #9aabb2;
+  --sb-divider: #35434b;
+  --sb-hover: #22303a;
+  --sb-active-bg: #1d4f45;
+  --sb-active-text: var(--brand-mint);
+  --sb-indicator: var(--brand-mint);
+  --sb-focus: var(--brand-mint);
+  --erp-surface-sidebar: var(--sb-surface);
+  --erp-surface-base: var(--sb-raised);
+  --erp-surface-raised: var(--sb-raised);
+  --erp-surface-subtle: var(--sb-raised);
+  --erp-nav-hover: var(--sb-hover);
+  --erp-nav-active: var(--sb-active-bg);
+  --erp-accent-text: var(--sb-active-text);
+  --erp-primary: var(--brand-mint);
+  --erp-text: var(--sb-text);
+  --erp-text-soft: var(--sb-text-soft);
+  --erp-text-muted: var(--sb-label);
+  --erp-border: var(--sb-divider);
+  --erp-border-strong: #4a5a63;
+  --erp-focus: var(--sb-focus);
+  color-scheme: dark;
+  background: var(--sb-surface);
+}
+.erp-sidebar__head { border-bottom: 1px solid var(--sb-divider); background: var(--sb-raised); }
+.erp-sidebar .erp-brand img, .erp-mobile-nav .erp-brand img { box-shadow: 0 0 0 1px var(--sb-divider), 0 0 0 3px var(--sb-hover); }
+.erp-sidebar .erp-branch-slot, .erp-mobile-nav .erp-branch-slot { background: var(--sb-raised); border-bottom-color: var(--sb-divider); }
+.erp-sidebar .erp-branch__button > svg:first-child, .erp-mobile-nav .erp-branch__button > svg:first-child { color: var(--sb-active-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-branch__button:focus-visible { border-color: var(--sb-focus); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item { color: var(--sb-text-soft); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item svg { color: var(--sb-icon); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:hover { background: var(--sb-hover); color: var(--sb-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:hover svg { color: var(--sb-active-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[aria-current='page'] { background: var(--sb-active-bg); color: var(--sb-active-text); font-weight: 650; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[aria-current='page'] svg { color: var(--sb-active-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[aria-current='page']::before { content: ''; position: absolute; left: 0; top: .45rem; bottom: .45rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--sb-indicator); }
+:is(.erp-sidebar, .erp-mobile-nav) :is(a, button):focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 1px; }
+/* Groups: a hairline divider between sections; labels small, muted, spaced. */
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid var(--sb-divider); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group > button { color: var(--sb-label); letter-spacing: .08em; padding-top: .4rem; padding-bottom: .4rem; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group > button:hover { color: var(--sb-text); background: var(--sb-hover); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group.is-open > button { color: var(--sb-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group.has-active > button { color: var(--sb-active-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group.has-active > button::before { content: ''; width: .4rem; height: .4rem; flex: none; border-radius: 50%; background: var(--sb-indicator); }
+/* Submenu: indented under a guide line; the active child's bar sits on the line. */
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-sub { margin-left: 1.05rem; padding-left: .45rem; border-left: 1px solid var(--sb-divider); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-sub .erp-nav-item { min-height: 2.05rem; padding-left: .6rem; font-size: .86rem; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-sub .erp-nav-item[aria-current='page']::before { left: calc(-.45rem - 2px); }
+/* Release-notes badge: the one gold accent. */
+.erp-nav-badge { border-radius: 9999px; padding: .1rem .5rem; font-size: .7rem; font-weight: 600; background: var(--brand-gold); color: var(--brand-on-gold); }
+.erp-nav-dot { position: absolute; right: .375rem; top: .375rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--brand-gold); box-shadow: 0 0 0 2px var(--sb-surface); }
+/* Footer. */
+.erp-sidebar__foot { border-top: 1px solid var(--sb-divider); background: var(--sb-raised); }
+.erp-tools-toggle { color: var(--sb-text-soft); }
+.erp-tools-toggle:hover { background: var(--sb-hover); color: var(--sb-text); }
+.erp-tools-switch { background: #43515b; }
+.erp-tools-switch.is-on { background: #2f9a83; }
+.erp-sidebar__user { color: var(--sb-label); }
+.erp-sidebar__user > span:first-child { color: var(--sb-text); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-logout { color: #f4a196; font-weight: 500; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-logout:hover { background: rgb(244 161 150 / .12); }
+/* Long submenu labels wrap instead of being cut off. */
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-sub .erp-nav-item > span.truncate { white-space: normal; overflow: visible; line-height: 1.25; }
+
+/* ---------------------------------------------------------------------------
+   Department colours (2026-12-10). The one mapping: data-dept is the slug of
+   the group name (navSlug in components/erp/app-shell.jsx). Headings are
+   coloured strips; the active child uses its department's colours; collapsed
+   (rail) icons keep their department colour. Settings: neutral slate default.
+   ------------------------------------------------------------------------- */
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept] { --dept-bg: #2a343b; --dept-fg: #cbd5e1; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='sell'] { --dept-bg: #183b32; --dept-fg: #8ee0b8; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='catalog'] { --dept-bg: #34304a; --dept-fg: #c4b5fd; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='inventory'] { --dept-bg: #233d2b; --dept-fg: #b5db89; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='purchasing'] { --dept-bg: #423721; --dept-fg: #f4c65d; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='customers'] { --dept-bg: #422d3d; --dept-fg: #f0accd; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='finance'] { --dept-bg: #23364c; --dept-fg: #93c5fd; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='accounting'] { --dept-bg: #173e3d; --dept-fg: #81dbd1; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='insights'] { --dept-bg: #3b304b; --dept-fg: #d8b4fe; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='people'] { --dept-bg: #42312a; --dept-fg: #fdba91; }
+:is(.erp-sidebar, .erp-mobile-nav) [data-dept='locations-franchises'] { --dept-bg: #23413d; --dept-fg: #79ceb5; }
+
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group { margin-top: .4rem; padding-top: 0; border-top: 0; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group > button {
+  gap: .55rem; min-height: 2.15rem; padding: .4rem .7rem; border-radius: 8px;
+  background: var(--dept-bg); color: var(--dept-fg); letter-spacing: .07em;
+  transition: background-color var(--erp-motion-fast) ease, box-shadow var(--erp-motion-fast) ease;
+}
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group > button:hover { color: var(--dept-fg); background: color-mix(in srgb, var(--dept-bg) 90%, #ffffff); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group > button:focus-visible { outline: 2px solid var(--dept-fg); outline-offset: 2px; }
+/* Expanded = outlined strip; holding the current page = dot. Two distinct cues. */
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group.is-open > button { color: var(--dept-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dept-fg) 50%, transparent); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group.has-active > button { color: var(--dept-fg); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group.has-active > button::before { order: 3; background: var(--dept-fg); }
+.erp-nav-group__icon { width: .95rem; height: .95rem; flex: none; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-sub { margin-top: .3rem; margin-bottom: .2rem; border-left-color: color-mix(in srgb, var(--dept-fg) 35%, transparent); }
+/* Department children: charcoal rows with tinted icons; the active row uses department colours. */
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-dept] svg { color: color-mix(in srgb, var(--dept-fg) 75%, #a7b8be); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-dept]:hover svg { color: var(--dept-fg); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-dept][aria-current='page'] { background: var(--dept-bg); color: var(--dept-fg); font-weight: 700; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-dept][aria-current='page'] svg { color: var(--dept-fg); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-dept][aria-current='page']::before { background: var(--dept-fg); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item--rail[data-dept] svg { color: var(--dept-fg); }
+
+/* Standalone rows: icon accents only, no filled backgrounds. */
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:not([data-dept]) { --nav-accent: #a7b8be; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-nav='dashboard'] { --nav-accent: #79ceb5; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:is([data-nav='billing'], [data-nav='online-store'], [data-nav='release-notes']) { --nav-accent: #8ee0b8; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:is([data-nav='needs-attention'], [data-nav='audit']) { --nav-accent: #f4c65d; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:is([data-nav='notifications'], [data-nav='staff-permissions']) { --nav-accent: #93c5fd; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-nav='website'] { --nav-accent: #67e8f9; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item[data-nav='printer'] { --nav-accent: #c4b5fd; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:not([data-dept]) svg { color: var(--nav-accent); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:not([data-dept])[aria-current='page'] { background: var(--sb-active-bg); color: #ffffff; font-weight: 700; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:not([data-dept])[aria-current='page'] svg { color: var(--nav-accent); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-item:not([data-dept])[aria-current='page']::before { background: var(--nav-accent); }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-logout svg { color: #f4a196; }
+:is(.erp-sidebar, .erp-mobile-nav) .erp-nav-group > button > svg:last-child { order: 4; }

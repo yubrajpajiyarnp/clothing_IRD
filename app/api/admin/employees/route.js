@@ -5,6 +5,8 @@ import { getPrimaryAdminId, isPrimaryAdmin, normalizeStaffPin, requireRetailStaf
 import { ensurePayrollSchema } from '@/lib/payroll.js';
 import { ensureHrmSchema } from '@/lib/hrm.js';
 import { requireAuth } from '@/lib/api-guard.js';
+import { getLocationAccess, requestSelection } from '@/lib/locations/scope.js';
+import { assignableBranches, isHqAdmin, primaryBranches, setPrimaryBranch, afterPrimaryBranchChange } from '@/lib/locations/staff-branch.js';
 
 export async function GET(request) {
   try {
@@ -26,13 +28,26 @@ export async function GET(request) {
       ORDER BY u.id ASC
     `);
 
+    // Primary branch (People › Staff): derived from location grants, never written on read.
+    const access = await getLocationAccess(db, auth.user);
+    const primary = await primaryBranches(db, access, employees);
+    const selection = await requestSelection(db, request, access, auth.user.id).catch(() => null);
+    const active = access.tree.locations.filter((l) => l.status === 'active');
+    const counts = {};
+    for (const p of primary.values()) if (p.primary_location_id != null) counts[p.primary_location_id] = (counts[p.primary_location_id] || 0) + 1;
+
     return NextResponse.json({
       primary_admin_id: primaryId,
       employees: employees.map((e) => ({
         ...e,
         is_active: Number(e.is_active) === 1,
         is_primary_admin: Number(e.id) === Number(primaryId),
+        ...primary.get(Number(e.id)),
       })),
+      branches: active.map((l) => ({ id: Number(l.id), name: l.name, code: l.code, is_main: Number(l.is_default) === 1, employee_count: counts[l.id] || 0 })),
+      assignable_branches: assignableBranches(access, auth.user),
+      can_assign_any_branch: isHqAdmin(access, auth.user),
+      selected_location_id: selection?.type === 'location' ? Number(selection.id) : null,
     });
   } catch (error) {
     console.error('Get employees error:', error);
@@ -67,9 +82,19 @@ export async function POST(request) {
     }
 
     const pin = normalizeStaffPin(data.pin, { required: true });
+    // Every new employee gets a primary branch the caller may assign (checked on the server).
+    const access = await getLocationAccess(db, auth.user);
+    const branchId = Number(data.primary_location_id);
+    if (!Number.isInteger(branchId) || branchId <= 0) {
+      return NextResponse.json({ error: 'Choose the branch this employee works at.', code: 'branch_required' }, { status: 400 });
+    }
+    if (!assignableBranches(access, auth.user).some((b) => b.id === branchId)) {
+      return NextResponse.json({ error: 'You cannot assign staff to that branch.', code: 'branch_forbidden' }, { status: 403 });
+    }
     const hashedPassword = bcrypt.hashSync(pin, 10);
 
-    const result = await db.run(`
+    const result = await db.transaction(async (tx) => {
+    const created = await tx.run(`
       INSERT INTO users (
         username, full_name, role, password_hash, email, phone, is_active,
         salary, hire_date, position, department_id, designation_id
@@ -88,6 +113,10 @@ export async function POST(request) {
       data.department_id ? Number(data.department_id) : null,
       data.designation_id ? Number(data.designation_id) : null,
     ]);
+    await setPrimaryBranch(tx, access, auth.user, { userId: created.lastInsertRowid, locationId: branchId, reason: 'New employee' });
+    return created;
+    });
+    afterPrimaryBranchChange();
 
     const employee = await db.get(`
       SELECT id, username, full_name, role, email, phone, is_active, created_at,

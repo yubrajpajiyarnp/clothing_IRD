@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Building2, History, Loader2, MapPin, Network, Pencil, Plus, ShieldCheck, Store, Users, Warehouse } from 'lucide-react';
+import { ArrowRight, Building2, History, Loader2, MapPin, Network, Pencil, Plus, ShieldCheck, Store, Users, Warehouse } from 'lucide-react';
 import { apiJson } from '@/lib/authed-fetch';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field, Notice, PageHeader, Panel, inputClass, primaryButton, secondaryButton, smallButton, textareaClass } from '@/components/commerce/catalog-ui';
@@ -19,6 +19,9 @@ const STATUS_TONE = {
   archived: 'bg-gray-100 text-gray-600 ring-gray-200', prospect: 'bg-sky-50 text-sky-800 ring-sky-200',
   terminated: 'bg-red-50 text-red-800 ring-red-200',
 };
+// Aayatra brand styles (tokens in app/globals.css). Presentation only.
+const brandButton = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-mint px-4 py-2.5 text-sm font-semibold text-brand-on-mint hover:bg-brand-mint-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-mint disabled:cursor-not-allowed disabled:opacity-40';
+const openButton = 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-charcoal px-3 py-2 text-xs font-semibold text-brand-on-charcoal hover:bg-brand-charcoal-hover disabled:cursor-not-allowed disabled:opacity-40';
 const SCOPE_LABEL = { organization: 'Whole organization', legal_entity: 'Legal entity', franchise_operator: 'Franchise operator', region: 'Region', location: 'Location' };
 const when = (v) => (v ? new Date(String(v).includes('T') || String(v).endsWith('Z') ? v : `${String(v).replace(' ', 'T')}Z`).toLocaleString() : '');
 
@@ -311,8 +314,67 @@ function LocationsTable({ data, rows, canManage, onEdit, onStatus, onRegisters, 
   );
 }
 
-function Metric({ label, value, hint }) {
-  return <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium text-gray-500">{label}</p><p className="mt-1 text-2xl font-semibold text-gray-900">{value}</p>{hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}</div>;
+/** Dark summary band: counts on charcoal, white type, mint Create Branch. */
+function BranchesSummary({ data, onCreate }) {
+  const live = data.locations.filter((l) => l.status !== 'archived');
+  const stats = [
+    ['Company stores', live.filter((l) => l.ownership === 'company' && !WAREHOUSE_TYPES.includes(l.location_type)).length],
+    ['Franchise stores', live.filter((l) => l.ownership === 'franchise').length],
+    ['Warehouses & centres', live.filter((l) => WAREHOUSE_TYPES.includes(l.location_type)).length],
+    ['Franchise operators', data.franchise_operators.filter((o) => o.status !== 'archived').length],
+    ['Suspended', data.locations.filter((l) => l.status === 'suspended').length, `${data.locations.filter((l) => l.status === 'archived').length} archived`],
+  ];
+  return (
+    <section aria-labelledby="branches-summary" className="rounded-2xl border border-white/5 bg-brand-charcoal p-5 text-brand-on-charcoal sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 id="branches-summary" className="text-xl font-semibold tracking-tight">Branches</h2>
+          <p className="mt-1 text-sm text-white/70">{live.length} location{live.length === 1 ? '' : 's'} in {data.organization?.name || 'your organization'}</p>
+        </div>
+        {onCreate && <button type="button" className={brandButton} onClick={onCreate}><Plus className="h-4 w-4" aria-hidden />Create Branch</button>}
+      </div>
+      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {stats.map(([label, value, hint]) => (
+          <div key={label} className="rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10">
+            <dt className="text-xs font-medium text-white/70">{label}</dt>
+            <dd className="mt-1 text-2xl font-semibold">{value}</dd>
+            {hint && <dd className="text-xs text-white/60">{hint}</dd>}
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** One branch: light-mint tile with a teal icon, details, and Open Branch. */
+function BranchCard({ data, l, onOpen, opening }) {
+  const Icon = WAREHOUSE_TYPES.includes(l.location_type) ? Warehouse : Store;
+  return (
+    <article className="flex flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-mint-light text-brand-teal"><Icon className="h-5 w-5" aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <h3 className="flex flex-wrap items-center gap-2 font-semibold text-gray-900">
+            <span className="truncate">{l.name}</span>
+            {Number(l.is_default) === 1 && <span className="rounded bg-brand-gold px-1.5 py-0.5 text-[11px] font-semibold text-brand-on-gold">Main</span>}
+          </h3>
+          <p className="text-xs text-gray-500">{l.code}{l.city ? ` · ${l.city}` : ''}</p>
+        </div>
+        <Status value={l.status} />
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+        <div><dt className="text-gray-500">Type</dt><dd className="font-medium text-gray-800">{locationTypeLabel(data, l)}</dd></div>
+        <div><dt className="text-gray-500">Owner</dt><dd className="font-medium text-gray-800">{l.ownership === 'franchise' ? lookup(data.franchise_operators, l.franchise_operator_id) || 'Franchise' : 'Company'}</dd></div>
+        <div><dt className="text-gray-500">Registers</dt><dd className="font-medium text-gray-800">{l.registers.length}</dd></div>
+        <div><dt className="text-gray-500">Stock places</dt><dd className="font-medium text-gray-800">{l.stock_places.length}</dd></div>
+      </dl>
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
+        <span className="truncate text-xs text-gray-500">{lookup(data.regions, l.region_id) || 'No region'}</span>
+        {l.status === 'active' && <button type="button" className={openButton} disabled={opening} onClick={() => onOpen(l)} aria-label={`Open ${l.name}`}>
+          {opening ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}Open Branch<ArrowRight className="h-3.5 w-3.5" aria-hidden /></button>}
+      </div>
+    </article>
+  );
 }
 
 const VIEWS = {
@@ -334,6 +396,7 @@ export default function LocationsWorkspace({ view = 'overview' }) {
   const [grantHistory, setGrantHistory] = useState(false);
   const [audit, setAudit] = useState(null);
   const [message, setMessage] = useState('');
+  const [opening, setOpening] = useState(null);
   const meta = VIEWS[view] || VIEWS.overview;
   const canManage = !!data?.can_manage;
 
@@ -363,15 +426,24 @@ export default function LocationsWorkspace({ view = 'overview' }) {
     return `${SCOPE_LABEL[g.scope_type]}: ${name || `#${g.scope_id}`}`;
   };
 
+  // Open Branch = select it in the sidebar switcher (the server checks access) and go to its dashboard.
+  const openBranch = async (l) => {
+    setOpening(l.id);
+    try {
+      await apiJson('/api/admin/locations/scope', { method: 'PUT', body: JSON.stringify({ scope: `location:${l.id}` }) });
+      window.location.assign('/admin/dashboard');
+    } catch (e) { setMessage(e.error || `You cannot open ${l.name}.`); setOpening(null); }
+  };
+
   const add = canManage && {
     manage: () => setDialog({ kind: 'location' }), warehouses: () => setDialog({ kind: 'location', preset: 'warehouse' }),
     franchises: () => setDialog({ kind: 'operator' }), regions: () => setDialog({ kind: 'region' }), access: () => setDialog({ kind: 'grant' }),
   }[view];
 
   return (
-    <div className="min-h-full bg-gray-50">
+    <div className="min-h-full bg-brand-cloud">
       <PageHeader icon={meta.icon} title={meta.title} description={meta.description}
-        actions={add && <button type="button" className={primaryButton} onClick={add}><Plus className="h-4 w-4" aria-hidden />{view === 'access' ? 'Give access' : view === 'franchises' ? 'Add operator' : view === 'regions' ? 'Add region' : view === 'warehouses' ? 'Add warehouse' : 'Add location'}</button>} />
+        actions={add && <button type="button" className={brandButton} onClick={add}><Plus className="h-4 w-4" aria-hidden />{view === 'access' ? 'Give access' : view === 'franchises' ? 'Add operator' : view === 'regions' ? 'Add region' : view === 'warehouses' ? 'Add warehouse' : 'Add location'}</button>} />
       <div className="space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         {error && <Notice>{error}</Notice>}
         {message && <Notice onClose={() => setMessage('')}>{message}</Notice>}
@@ -379,17 +451,14 @@ export default function LocationsWorkspace({ view = 'overview' }) {
         {data && !canManage && view !== 'history' && <Notice tone="info">You can view the locations your access covers. Changes are made by a headquarters administrator.</Notice>}
 
         {data && view === 'overview' && <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Metric label="Company stores" value={data.locations.filter((l) => l.ownership === 'company' && !WAREHOUSE_TYPES.includes(l.location_type) && l.status !== 'archived').length} />
-            <Metric label="Franchise stores" value={data.locations.filter((l) => l.ownership === 'franchise' && l.status !== 'archived').length} />
-            <Metric label="Warehouses & centres" value={data.locations.filter((l) => WAREHOUSE_TYPES.includes(l.location_type) && l.status !== 'archived').length} />
-            <Metric label="Franchise operators" value={data.franchise_operators.filter((o) => o.status !== 'archived').length} />
-            <Metric label="Suspended" value={data.locations.filter((l) => l.status === 'suspended').length} hint={`${data.locations.filter((l) => l.status === 'archived').length} archived`} />
-          </div>
+          <BranchesSummary data={data} onCreate={canManage ? () => setDialog({ kind: 'location' }) : null} />
           <Notice tone="warning">Sales, stock, purchasing and finance are still recorded at the main store. Locations, franchises and staff access can be set up now. Per-location billing, stock and reports are not available yet.</Notice>
-          <Panel title="Locations" actions={<Link href="/admin/locations/manage" className={smallButton}>Manage</Link>}>
-            <LocationsTable data={data} rows={data.locations.filter((l) => l.status !== 'archived')} canManage={false} />
-          </Panel>
+          <section aria-label="Branch cards" className="space-y-3">
+            <div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-gray-900">All branches</h2><Link href="/admin/locations/manage" className={smallButton}>Manage</Link></div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {data.locations.filter((l) => l.status !== 'archived').map((l) => <BranchCard key={l.id} data={data} l={l} onOpen={openBranch} opening={opening === l.id} />)}
+            </div>
+          </section>
         </>}
 
         {data && (view === 'manage' || view === 'warehouses') && <Panel>

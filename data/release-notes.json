@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-09-settings-menu",
+    "date": "2026-12-09",
+    "title": "Settings menu grouped",
+    "summary": "Settings, Integration and Notification settings now sit together in one Settings menu.",
+    "improved": [
+      "Settings in the sidebar now opens to General settings, Integration and Notification settings. Page addresses and what each page does are unchanged."
+    ]
+  },
+  {
     "id": "2026-12-08-branches",
     "date": "2026-12-08",
     "title": "Branch switcher and branch billing",

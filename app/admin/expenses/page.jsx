@@ -128,6 +128,9 @@ export default function ExpensesPage() {
   // Tiles and charts describe the whole filtered range and are aggregated in
   // SQL — totalling the fifty rows on screen would understate the spend.
   const summary = extra.summary;
+  // The scope the server used (branch selected in the sidebar); printed and in the CSV name.
+  const listScope = extra.scope;
+  const scopeName = listScope ? (listScope.company_wide ? 'All locations' : `${listScope.branch}${listScope.branch_code ? ` (${listScope.branch_code})` : ''}`) : null;
 
   useEffect(() => {
     apiJson('/api/admin/expense-categories')
@@ -305,11 +308,11 @@ export default function ExpensesPage() {
         </ChartGrid>
 
         <DataGrid
-          title="Expense ledger"
+          title={scopeName ? `Expense ledger — ${scopeName}` : 'Expense ledger'}
           columns={columns}
           rows={rows}
           server={server}
-          csvName="expenses"
+          csvName={`expenses-${listScope?.company_wide ? 'all-locations' : String(listScope?.branch_code || listScope?.branch || 'branch').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
           searchPlaceholder="Search description, supplier…"
           empty={loading ? 'Loading expenses…' : 'No expenses in this range. Change the dates, or log one.'}
           footNote="CSV and Print cover every row in the range, not just this page."

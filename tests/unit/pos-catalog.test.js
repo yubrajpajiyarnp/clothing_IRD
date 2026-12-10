@@ -68,3 +68,44 @@ test('POS catalog: one level at a time, real variants with size, colour, price a
   await db.run('UPDATE products SET is_available = 0 WHERE id = ?', [pid]);
   await assert.rejects(posProduct(db, pid), (e) => e.status === 404);
 });
+
+test('POS catalog: collections become filters and "All" shows their sub-categories directly', async () => {
+  await ensureRetailCommerceSchema(db);
+  await ensureCategoryHierarchy(db);
+  const cat = async (name, parent = null) => (await db.run('INSERT INTO product_categories (name, parent_id, is_active) VALUES (?, ?, 1)', [name, parent])).lastInsertRowid;
+  const product = async (name, categoryId) => {
+    const id = (await db.run("INSERT INTO products (name, category_id, base_price, unit, is_available) VALUES (?, ?, 500, 'pcs', 1)", [name, categoryId])).lastInsertRowid;
+    await db.run("INSERT INTO product_variants (product_id, variant_name, sku, price, tracking_mode, stock_unit) VALUES (?, 'Standard', ?, 500, 'none', 'pcs')", [id, `UTC-${id}`]);
+    return id;
+  };
+  const men = await cat('UTC Men');
+  const pant = await cat('UTC Pant', men);
+  const cargo = await cat('UTC Cargo', pant);
+  const women = await cat('UTC Women');
+  const kurti = await cat('UTC Kurti', women);
+  const bags = await cat('UTC Bags');
+  await product('UTC Cargo Olive', cargo);
+  await product('UTC Kurti Red', kurti);
+  await product('UTC Tote', bags);
+  const loose = await product('UTC Men Belt', men);
+
+  const root = await posCategoryLevel(db, {});
+  const names = (list) => list.map((c) => c.name).filter((n) => n.startsWith('UTC'));
+  assert.deepEqual(names(root.filters).sort(), ['UTC Men', 'UTC Women'], 'only top categories with sub-categories are filters');
+  assert.ok(names(root.categories).includes('UTC Men'), 'the plain top level is unchanged');
+
+  const all = await posCategoryLevel(db, { collections: true });
+  assert.deepEqual(names(all.categories).sort(), ['UTC Bags', 'UTC Kurti', 'UTC Pant'], 'collections are replaced by their sub-categories');
+  assert.equal(all.categories.find((c) => c.name === 'UTC Pant').id, pant, 'tiles keep their own category ids');
+  assert.equal(all.categories.find((c) => c.name === 'UTC Pant').has_children, true);
+  assert.ok(all.products.some((p) => p.id === loose), 'products placed on a collection itself stay reachable');
+
+  const menLevel = await posCategoryLevel(db, { categoryId: men });
+  assert.deepEqual(names(menLevel.categories), ['UTC Pant'], 'a filter shows only its own sub-categories');
+  assert.ok(!names(menLevel.categories).includes('UTC Kurti'));
+  const cargoLevel = await posCategoryLevel(db, { categoryId: cargo, stockLocationId: 999999 });
+  assert.deepEqual(cargoLevel.path.map((c) => c.name), ['UTC Men', 'UTC Pant', 'UTC Cargo']);
+  assert.equal(cargoLevel.products[0].available_stock, 0, 'stock is read for the requested place only');
+  const parent = await db.get('SELECT parent_id FROM product_categories WHERE id = ?', [pant]);
+  assert.equal(Number(parent.parent_id), men, 'the category hierarchy is not changed');
+});

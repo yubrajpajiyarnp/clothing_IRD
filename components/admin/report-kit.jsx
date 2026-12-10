@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Area, AreaChart as RcAreaChart, Bar, BarChart as RcBarChart, CartesianGrid, Cell,
-  LabelList, ResponsiveContainer, Scatter, ScatterChart as RcScatterChart,
+  LabelList, Pie, PieChart as RcPieChart, ResponsiveContainer, Scatter, ScatterChart as RcScatterChart,
   Tooltip as RcTooltip, XAxis, YAxis, ZAxis,
 } from 'recharts';
 import {
@@ -374,6 +374,45 @@ export function RankBars({ data, color = 'slate', format = 'currency', limit = 1
         </Bar>
       </RcBarChart>
     </ResponsiveContainer>
+  );
+}
+
+/* Categorical palette for part-to-whole charts: distinct hues, readable in light and dark. */
+const SLICE_COLORS = ['#4f46e5', '#0d9488', '#d97706', '#db2777', '#2563eb', '#65a30d', '#9333ea', '#64748b'];
+
+/**
+ * Donut — for a few parts of one whole (branch share of sales, payment mix).
+ * Beyond seven parts the rest fold into "Other"; the legend carries the share
+ * so it reads without hovering. Only non-negative parts are drawn.
+ */
+export function DonutChart({ data, format = 'currency', height = 200, onSelect }) {
+  const positive = data.filter((d) => Number(d.value) > 0).sort((a, b) => b.value - a.value);
+  const head = positive.slice(0, 7);
+  const rest = positive.slice(7).reduce((t, d) => t + Number(d.value), 0);
+  const rows = rest > 0 ? [...head, { label: 'Other', value: rest }] : head;
+  const total = rows.reduce((t, d) => t + Number(d.value), 0) || 1;
+  return (
+    <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,180px)_1fr]">
+      <ResponsiveContainer width="100%" height={height}>
+        <RcPieChart>
+          <RcTooltip content={(p) => <ChartTooltip {...p} format={format} />} />
+          <Pie data={rows} dataKey="value" nameKey="label" innerRadius="58%" outerRadius="92%" paddingAngle={rows.length > 1 ? 2 : 0} stroke="none" {...ANIM}
+            onClick={onSelect ? (d) => onSelect(d?.payload || d) : undefined}>
+            {rows.map((d, i) => <Cell key={d.label} fill={SLICE_COLORS[i % SLICE_COLORS.length]} className={onSelect && d.id ? 'cursor-pointer' : ''} />)}
+          </Pie>
+        </RcPieChart>
+      </ResponsiveContainer>
+      <ul className="space-y-1.5 text-sm">
+        {rows.map((d, i) => (
+          <li key={d.label} className="flex items-center gap-2">
+            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SLICE_COLORS[i % SLICE_COLORS.length] }} />
+            <span className="min-w-0 flex-1 truncate capitalize text-gray-700">{d.label}</span>
+            <span className="tabular-nums text-gray-500">{Math.round((Number(d.value) / total) * 1000) / 10}%</span>
+            <span className="w-24 text-right tabular-nums font-medium text-gray-900">{formatValue(d.value, format)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

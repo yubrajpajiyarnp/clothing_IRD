@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import { getPrimaryAdminId, isPrimaryAdmin, normalizeStaffPin, requireRetailStaffRole, OWNER_LEVEL_ROLES, removeStaff } from '@/lib/employees.js';
 import { requireAuth, handleRouteError } from '@/lib/api-guard.js';
 import { ensureHrmSchema } from '@/lib/hrm.js';
+import { getLocationAccess } from '@/lib/locations/scope.js';
+import { primaryBranches, primaryBranchHistory, setPrimaryBranch, afterPrimaryBranchChange } from '@/lib/locations/staff-branch.js';
 
 function employeeSelect(id) {
   return [
@@ -80,6 +82,18 @@ export async function PUT(request, { params }) {
     const designationId = data.designation_id === undefined ? existingUser.designation_id : (data.designation_id ? Number(data.designation_id) : null);
 
     const pin = normalizeStaffPin(data.pin);
+
+    // Primary branch move (only when sent and different). Checked and written before the
+    // other details, so a refused move changes nothing. Past records keep their branch.
+    if (data.primary_location_id !== undefined && data.primary_location_id !== null && data.primary_location_id !== '') {
+      const access = await getLocationAccess(db, auth.user);
+      const current = (await primaryBranches(db, access, [existingUser])).get(Number(existingUser.id));
+      if (Number(data.primary_location_id) !== current.primary_location_id || current.primary_basis !== 'assigned') {
+        await db.transaction((tx) => setPrimaryBranch(tx, access, auth.user, { userId: existingUser.id, locationId: Number(data.primary_location_id), reason: data.branch_reason }));
+        afterPrimaryBranchChange();
+      }
+    }
+
     if (pin) {
       const hashedPassword = bcrypt.hashSync(pin, 10);
       await db.run(
@@ -264,11 +278,14 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
     const primaryId = await getPrimaryAdminId(db);
+    const access = await getLocationAccess(db, auth.user);
     return NextResponse.json({
       employee: {
         ...employee,
         is_primary_admin: Number(employee.id) === Number(primaryId),
+        ...(await primaryBranches(db, access, [employee])).get(Number(employee.id)),
       },
+      branch_history: await primaryBranchHistory(db, access, employee.id),
     });
   } catch (error) {
     return handleRouteError(error, 'Could not load employee.');

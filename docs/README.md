@@ -23,6 +23,7 @@ SQLite for local development. Start with the
 | [Multi-location and franchises](MULTI_LOCATION.md) | Organizations, legal entities, regions, franchise operators, locations, staff location access, the location switcher, phase status |
 | [Integrations](INTEGRATIONS.md) | Integration menu, payment provider adapters, credential vault, routing, POS QR requests, Payment Transactions |
 | [Release notes](RELEASE_NOTES.md) | User-visible fixes and changes, newest first |
+| [Release notes archive](RELEASE_NOTES_ARCHIVE.md) | `release.md` format, automatic import, revisions and retention |
 | [Hardware](HARDWARE.md) | QZ Tray printing, per-computer printer assignment, trusted signing, cash drawer, barcode scanner, diagnostics |
 | [SEO owner guide](SEO_OWNER_GUIDE.md) | Keeping the storefront findable |
 

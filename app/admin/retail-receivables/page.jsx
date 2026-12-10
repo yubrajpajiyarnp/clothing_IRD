@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { ReportScopeLine } from '@/components/accounting/report-kit';
 import { apiJson } from '@/lib/authed-fetch';
 import { useCapabilities } from '@/lib/use-capabilities';
 import { formatCurrency } from '@/lib/currency';
@@ -65,7 +66,7 @@ export default function RetailReceivablesPage() {
     } catch (e) { setError(e.error || e.message); } finally { setBusy(false); }
   };
   return <div className="retail-money-page">
-    <header className="retail-money-heading"><div><p className="retail-eyebrow">CUSTOMER MONEY</p><h1>Receivables</h1><p>Outstanding Retail sales, collections, returns, and write-offs.</p></div><strong>{formatCurrency(data.summary.outstanding || 0)} due</strong></header>
+    <header className="retail-money-heading"><div><p className="retail-eyebrow">CUSTOMER MONEY</p><h1>Receivables</h1><p>Outstanding Retail sales, collections, returns, and write-offs.</p><ReportScopeLine scope={data.scope} className="mt-1" /></div><strong>{formatCurrency(data.summary.outstanding || 0)} due</strong></header>
     <div className="retail-money-toolbar"><input aria-label="Search receivables" placeholder="Search customer, phone or sale number" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} /><input aria-label="Customer ID filter" type="number" min="1" placeholder="Customer ID" value={customerId || ''} onChange={(e) => { setCustomerId(e.target.value || null); setPage(1); }} /><span>{data.summary.open_sales || 0} open sales</span></div>
     {error && <p role="alert" className="retail-money-error">{error}</p>}
     <div className="retail-money-table-wrap"><table className="retail-money-table"><thead><tr><th>Customer / source</th><th>Outstanding since</th><th>Original credit</th><th>Collected</th><th>Returned</th><th>Written off</th><th>Due</th><th>Allocate</th><th>Action</th></tr></thead><tbody>{data.receivables.map((row) => <tr key={row.id}><td><Link href={`/admin/retail-customers/${row.customer_id}`}>{row.customer_name}</Link><small>{row.sale_number}</small></td><td>{row.completed_at ? new Date(row.completed_at).toLocaleDateString() : '—'}</td><td>{formatCurrency(row.original_credit)}</td><td>{formatCurrency(row.collected)}</td><td>{formatCurrency(row.returned)}</td><td>{formatCurrency(row.written_off)}</td><td><strong>{formatCurrency(row.amount_due)}</strong></td><td><input aria-label={`Allocate ${row.sale_number}`} type="number" min="0" max={row.amount_due} step="0.01" value={allocations[row.id] ?? ''} onChange={(e) => setAllocations((current) => ({ ...current, [row.id]: e.target.value }))} /></td><td>{can('credit.writeoff') && <button type="button" onClick={() => { setWriteoff(row); setWriteoffAmount(amount(row.amount_due)); }}>Write off</button>}</td></tr>)}</tbody></table>{!data.receivables.length && <p className="retail-money-empty">No open Retail receivables match this search.</p>}</div>

@@ -79,3 +79,7 @@ The migration runner is transactional per file and records applied versions in
 `schema_migrations`. The application does not run migrations automatically on
 startup. A backup and a staging rehearsal are required before a production
 schema update. Restore-test the database and upload backups periodically.
+Ship `release.md` with every release. Release history is archived in the
+database (`release_notes`, `release_note_revisions`) and covered by the normal
+database backup. Confirm a release shows on the Release Notes page before
+removing it from `release.md`.

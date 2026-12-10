@@ -10,7 +10,7 @@ import { accountingSource } from '@/lib/accounting-source-registry';
 import LedgerTable, { money } from '@/components/accounting/ledger-table';
 import { formatNepalDate } from '@/lib/time-utils';
 import DateInput from '@/components/ui/date-input.jsx';
-import { Breadcrumb, statementAmount } from '@/components/accounting/report-kit';
+import { Breadcrumb, ReportScopeLine, statementAmount } from '@/components/accounting/report-kit';
 
 const DEBIT_NORMAL = new Set(['asset', 'expense']);
 
@@ -22,6 +22,7 @@ export default function GeneralLedgerPage() {
   const [range, setRange] = useState({ from: '', to: '' });
   const [lines, setLines] = useState([]);
   const [journals, setJournals] = useState([]);
+  const [scope, setScope] = useState(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -45,7 +46,7 @@ export default function GeneralLedgerPage() {
     const q = new URLSearchParams({ view: 'ledger', account_id: accountId });
     if (range.from) q.set('from', range.from);
     if (range.to) q.set('to', range.to);
-    apiJson(`/api/admin/ledger?${q}`).then((d) => setLines(d.lines || [])).catch(() => setLines([])).finally(() => setLoading(false));
+    apiJson(`/api/admin/ledger?${q}`).then((d) => { setLines(d.lines || []); setScope(d.scope || null); }).catch(() => { setLines([]); setScope(null); }).finally(() => setLoading(false));
   }, [tab, accountId, range]);
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export default function GeneralLedgerPage() {
     const q = new URLSearchParams({ view: 'journal' });
     if (range.from) q.set('from', range.from);
     if (range.to) q.set('to', range.to);
-    apiJson(`/api/admin/ledger?${q}`).then((d) => setJournals(d.journals || [])).catch(() => setJournals([])).finally(() => setLoading(false));
+    apiJson(`/api/admin/ledger?${q}`).then((d) => { setJournals(d.journals || []); setScope(d.scope || null); }).catch(() => { setJournals([]); setScope(null); }).finally(() => setLoading(false));
   }, [tab, range]);
 
   const account = accounts.find((a) => String(a.id) === String(accountId));
@@ -62,9 +63,15 @@ export default function GeneralLedgerPage() {
 
   return (
     <AdminLayout>
+      <div className="hidden px-6 pt-4 text-center print:block">
+        <h2 className="text-xl font-semibold text-gray-900">{tab === 'journal' ? 'Journal' : 'General ledger'}</h2>
+        <p className="text-sm text-gray-600">{range.from || 'Beginning'} to {range.to || 'today'}</p>
+        <ReportScopeLine scope={scope} />
+      </div>
       <header className="no-print border-b border-gray-200 bg-white px-4 py-5 sm:px-6 lg:px-8">
         <Breadcrumb items={[['Finance', '/admin/finance-dashboard'], ['Financial reports', '/admin/financial-reports'], ['General ledger', tab === 'ledger' ? null : '/admin/general-ledger'], ...(tab === 'ledger' && account ? [[`${account.code} ${account.name}`]] : tab === 'journal' ? [['Journal']] : [])].map(([l, h]) => [l, h || undefined])} />
         <h1 className="mt-2 text-2xl font-semibold text-gray-900">General ledger</h1>
+        <ReportScopeLine scope={scope} className="mt-1" />
         <p className="mt-1 text-sm text-gray-500">Every posting, straight from the journals. Nothing here is a stored balance.</p>
       </header>
 

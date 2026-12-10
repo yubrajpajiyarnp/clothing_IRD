@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/admin-layout';
 import { useToast } from '@/components/ui/toast';
 import { friendlyFromError } from '@/lib/friendly-message';
+import { ReportScopeLine } from '@/components/accounting/report-kit';
 import { apiJson } from '@/lib/authed-fetch';
 import LedgerTable from '@/components/accounting/ledger-table';
 import DateInput from '@/components/ui/date-input.jsx';
@@ -14,6 +15,7 @@ export default function BankBookPage() {
   const [bankId, setBankId] = useState('');
   const [range, setRange] = useState({ from: '', to: '' });
   const [lines, setLines] = useState([]);
+  const [scope, setScope] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -27,13 +29,14 @@ export default function BankBookPage() {
     if (bankId) q.set('bank_account_id', bankId);
     if (range.from) q.set('from', range.from);
     if (range.to) q.set('to', range.to);
-    apiJson(`/api/admin/ledger?${q}`).then((d) => setLines(d.lines || [])).catch(() => setLines([])).finally(() => setLoading(false));
+    apiJson(`/api/admin/ledger?${q}`).then((d) => { setLines(d.lines || []); setScope(d.scope || null); }).catch(() => { setLines([]); setScope(null); }).finally(() => setLoading(false));
   }, [bankId, range]);
 
   return (
     <AdminLayout>
       <header className="border-b border-gray-200 bg-white px-4 py-5 sm:px-6 lg:px-8">
         <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Bank Book</h1>
+        <ReportScopeLine scope={scope} className="mt-1" />
         <p className="mt-1 text-sm text-gray-500">Deposits, withdrawals, transfers and settled digital payments per bank account.</p>
       </header>
       <div className="space-y-5 bg-gray-50 p-4 sm:p-6 lg:p-8">

@@ -11,7 +11,8 @@ import {
   Menu, MessageCircle, Package, PackageCheck, PackagePlus, PiggyBank, Plus, Printer, Receipt, ReceiptText, Scale, ScanBarcode, ScrollText,
   Search, Settings, ShieldCheck, Store, ShoppingCart, SlidersHorizontal, Tag, TrendingUp, Undo2,
   Users, Wallet, WalletCards, Wrench, X, Moon, Sun, PanelLeftClose, PanelLeftOpen, AlertTriangle, BellDot,
-  Network, MapPin, Warehouse, History, UserCog,
+  Network, MapPin, Warehouse, History, UserCog, Waypoints,
+  Truck, GitCompareArrows,
 } from 'lucide-react';
 import EntitySearch from '@/components/commerce/entity-search';
 import CashCountGate from '@/components/cash-count/cash-count-gate';
@@ -40,6 +41,14 @@ const BRANCH_PAGES = /^\/(admin|cashier)\/(billing|pos|retail-sales-history|cash
 // Entries without `items` render as standalone rows, as in the reference.
 // `advanced` items stay out of the everyday menu until "Show all tools" is on;
 // they are still reachable from Ctrl+K search and stay visible while open.
+// Sidebar department strips (presentation only). Colours live in one map in
+// app/globals.css keyed by data-dept = navSlug(group name); icons here.
+const navSlug = (name) => String(name).toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+const DEPT_ICONS = {
+  sell: ShoppingCart, catalog: Package, inventory: Boxes, purchasing: Truck, customers: Users, finance: Wallet,
+  accounting: BookOpen, insights: BarChart3, people: Contact, 'locations-franchises': Network, settings: Settings,
+};
+
 const adminNav = [
   { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
   { name: 'Billing', href: '/admin/billing', icon: Receipt },
@@ -63,6 +72,7 @@ const adminNav = [
     { name: 'Movements', href: '/admin/retail-inventory-movements', icon: ClipboardList, advanced: true },
     { name: 'Counts', href: '/admin/retail-stock-counts', icon: ClipboardCheck },
     { name: 'Transfers', href: '/admin/retail-transfers', icon: ArrowLeftRight, advanced: true },
+    { name: 'Clubbing', href: '/admin/retail-clubbing', icon: Waypoints, roles: ['admin', 'manager'], advanced: true },
     { name: 'Tracking', href: '/admin/retail-inventory-tracking', icon: ScanBarcode, advanced: true },
     { name: 'Adjustments', href: '/admin/retail-inventory-ops', icon: SlidersHorizontal, advanced: true },
     { name: 'Replenishment', href: '/admin/retail-replenishment', icon: PackagePlus, advanced: true },
@@ -85,6 +95,7 @@ const adminNav = [
   { name: 'Finance', items: [
     { name: 'Finance overview', href: '/admin/retail-finance', icon: Gauge, advanced: true },
     { name: 'Registers & cash', href: '/admin/retail-registers', icon: CalendarClock },
+    { name: 'Compare', href: '/admin/finance-compare', icon: GitCompareArrows, roles: ['admin', 'accountant'] },
     { name: 'Cash variance review', href: '/admin/retail-cash-variances', icon: Banknote, roles: ['admin', 'manager'], advanced: true },
     { name: 'Expenses', href: '/admin/expenses', icon: Wallet },
     { name: 'Expense categories', href: '/admin/expense-categories', icon: FolderOpen, advanced: true },
@@ -120,6 +131,7 @@ const adminNav = [
   // Shown by role: the locations API scopes and re-checks every call (roleGate skips the specialist permission map).
   { name: 'Locations & franchises', items: [
     { name: 'Locations overview', href: '/admin/locations', icon: Network, roles: ['admin', 'manager'], roleGate: true },
+    { name: 'Inter-Branch Transactions', href: '/admin/locations/inter-branch', icon: ArrowRightLeft, roles: ['admin', 'manager'], roleGate: true },
     { name: 'Manage locations', href: '/admin/locations/manage', icon: Store, roles: ['admin', 'manager'], roleGate: true, advanced: true },
     { name: 'Franchise operators', href: '/admin/locations/franchises', icon: Building2, roles: ['admin', 'manager'], roleGate: true, advanced: true },
     { name: 'Regions', href: '/admin/locations/regions', icon: MapPin, roles: ['admin', 'manager'], roleGate: true, advanced: true },
@@ -133,9 +145,11 @@ const adminNav = [
   { name: 'Audit', href: '/admin/retail-audit', icon: FileSearch, advanced: true },
   { name: 'Staff permissions', href: '/admin/permissions', icon: ShieldCheck, advanced: true },
   { name: 'Printer', href: '/admin/printer', icon: Printer },
-  { name: 'Integration', href: '/admin/integrations', icon: Plug, roles: ['admin'] },
-  { name: 'Notification settings', href: '/admin/notification-settings', icon: Volume2, roles: ['admin'], advanced: true },
-  { name: 'Settings', href: '/admin/settings', icon: Settings },
+  { name: 'Settings', items: [
+    { name: 'General settings', href: '/admin/settings', icon: Settings },
+    { name: 'Integration', href: '/admin/integrations', icon: Plug, roles: ['admin'] },
+    { name: 'Notification settings', href: '/admin/notification-settings', icon: Volume2, roles: ['admin'], advanced: true },
+  ] },
   { name: 'Release Notes', href: releaseNotesPath, icon: NotebookText, roles: ['admin'] },
 ];
 
@@ -203,6 +217,7 @@ const specialistPagePermissions = {
   '/admin/retail-inventory-tracking': 'retail_inventory.view',
   '/admin/retail-stock-counts': 'retail_inventory.view',
   '/admin/retail-transfers': 'retail_inventory.view',
+  '/admin/retail-clubbing': 'retail_inventory.view',
   '/admin/retail-inventory-ops': 'retail_inventory.adjust',
   '/admin/retail-replenishment': 'retail_purchasing.po.create',
   '/admin/retail-purchase-orders': 'retail_purchasing.po.create',
@@ -231,6 +246,7 @@ const specialistPagePermissions = {
   '/admin/bank-book': 'general_ledger.view',
   '/admin/retail-journals': 'general_ledger.view',
   '/admin/financial-reports': 'financial_reports.access',
+  '/admin/finance-compare': 'financial_reports.access',
   '/admin/retail-reconciliation': 'general_ledger.view',
   '/admin/retail-analytics': 'retail_analytics.view',
 };
@@ -347,7 +363,8 @@ function ShellContent({ children }) {
       return items.length ? { ...entry, items } : null;
     }).filter(Boolean);
   }, [activeHref, navEntries, simpleMenu]);
-  const flatItems = useMemo(() => visibleEntries.flatMap((entry) => entry.items || [entry]), [visibleEntries]);
+  // Rail mode keeps each item's department so its icon keeps the department colour.
+  const flatItems = useMemo(() => visibleEntries.flatMap((entry) => (entry.items ? entry.items.map((item) => ({ ...item, dept: navSlug(entry.name) })) : [entry])), [visibleEntries]);
   const hiddenCount = allItems.length - flatItems.length;
   const toggleAdvanced = () => setShowAdvanced((current) => {
     try { localStorage.setItem('shop99_nav_advanced', String(!current)); } catch {}
@@ -422,16 +439,17 @@ function ShellContent({ children }) {
       const Icon = item.icon;
       return <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
         aria-label={hasUpdate ? `${item.name}, new update` : showLabels ? undefined : item.name} title={showLabels ? undefined : item.name} aria-current={isActive ? 'page' : undefined}
+        data-nav={navSlug(item.name)} data-dept={item.dept || undefined}
         className={`erp-nav-item${showLabels ? '' : ' erp-nav-item--rail'}${hasUpdate ? ' relative' : ''}`}>
         <Icon aria-hidden />
         {showLabels && <span className="min-w-0 flex-1 truncate">{item.name}</span>}
         {hasUpdate && (showLabels
-          ? <span aria-hidden className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">New</span>
-          : <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-500" />)}
+          ? <span aria-hidden className="erp-nav-badge">New</span>
+          : <span aria-hidden className="erp-nav-dot" />)}
       </Link>;
     };
     return <>
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-4">
+      <div className="erp-sidebar__head flex h-16 shrink-0 items-center justify-between gap-2 px-4">
         {showLabels && <div className="erp-brand"><img src={SHOP_LOGO} alt="" /><div className="min-w-0"><strong>99 Shop</strong><small>{panelTitle}</small></div></div>}
         {mobile
           ? <Dialog.Close className="erp-icon-button" aria-label="Close navigation"><X aria-hidden /></Dialog.Close>
@@ -440,7 +458,7 @@ function ShellContent({ children }) {
               {sidebarExpanded ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
             </button>}
       </div>
-      {locationScope.state?.location_count > 1 && <div className={`erp-branch-slot${showLabels ? '' : ' is-rail'}`}>
+      {locationScope.state && <div className={`erp-branch-slot${showLabels ? '' : ' is-rail'}`}>
         <BranchSwitcher state={locationScope.state} rail={!showLabels} isDirty={() => pageDirtyRef.current}
           change={async (value) => { const next = await locationScope.change(value); setMobileOpen(false); return next; }} />
       </div>}
@@ -450,23 +468,28 @@ function ShellContent({ children }) {
           if (!entry.items) return renderItem(entry);
           const expanded = openGroup === entry.name;
           const groupId = `${mobile ? 'mobile' : 'desktop'}-nav-${entry.name.toLowerCase()}`;
-          return <div key={entry.name} className="erp-nav-group">
+          // Presentation only: mark the open group and the group holding the current page.
+          const holdsActive = entry.items.some((item) => item.href === activeHref);
+          const dept = navSlug(entry.name);
+          const DeptIcon = DEPT_ICONS[dept];
+          return <div key={entry.name} data-dept={dept} className={`erp-nav-group${expanded ? ' is-open' : ''}${holdsActive ? ' has-active' : ''}`}>
             <button type="button" onClick={() => toggleGroup(entry.name)} aria-expanded={expanded} aria-controls={groupId}>
+              {DeptIcon && <DeptIcon aria-hidden className="erp-nav-group__icon" />}
               <span className="flex-1">{entry.name}</span>
               <ChevronDown aria-hidden className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
             </button>
-            {expanded && <div id={groupId} className="mt-0.5 space-y-0.5">{entry.items.map((item) => renderItem(item))}</div>}
+            {expanded && <div id={groupId} className="erp-nav-sub mt-0.5 space-y-0.5">{entry.items.map((item) => renderItem({ ...item, dept }))}</div>}
           </div>;
         }) : flatItems.map((item) => renderItem(item))}
       </nav>
-      <div className="shrink-0 border-t border-gray-200 p-3">
+      <div className="erp-sidebar__foot shrink-0 p-3">
         {showLabels && ['admin', 'cashier'].includes(role) && (hiddenCount > 0 || showAdvanced) && <button type="button" role="switch" aria-checked={showAdvanced} onClick={toggleAdvanced}
-          className="mb-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-600 hover:bg-gray-100">
-          <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${showAdvanced ? 'bg-indigo-600' : 'bg-gray-300'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${showAdvanced ? 'left-[1.125rem]' : 'left-0.5'}`} /></span>
+          className="erp-tools-toggle mb-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium">
+          <span className={`erp-tools-switch relative h-5 w-9 shrink-0 rounded-full transition-colors${showAdvanced ? ' is-on' : ''}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${showAdvanced ? 'left-[1.125rem]' : 'left-0.5'}`} /></span>
           <span className="min-w-0 flex-1">{showAdvanced ? 'Showing all tools' : `Show all tools (${hiddenCount} more)`}</span>
         </button>}
-        {showLabels && <p className="truncate px-3 pb-1 text-xs text-gray-500"><span className="font-semibold text-gray-700">{user.full_name || user.username}</span> · <span className="capitalize">{String(user.role).replace('_', ' ')}</span></p>}
-        <LogoutButton onLogout={logout} variant="sidebar" label="Logout" iconOnly={!showLabels} className={showLabels ? '' : 'justify-center space-x-0 px-2'} />
+        {showLabels && <p className="erp-sidebar__user truncate px-3 pb-1 text-xs"><span className="font-semibold">{user.full_name || user.username}</span> · <span className="capitalize">{String(user.role).replace('_', ' ')}</span></p>}
+        <LogoutButton onLogout={logout} variant="sidebar" label="Logout" iconOnly={!showLabels} className={`erp-logout${showLabels ? '' : ' justify-center space-x-0 px-2'}`} />
       </div>
     </>;
   };

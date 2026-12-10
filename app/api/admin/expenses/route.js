@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { captureDocument } from '@/lib/sync/outbox.js';
 import Database from '@/lib/db/index';
+import { branchFinanceScope } from '@/lib/locations/branch.js';
+import { documentScopeSql, scopeHeading } from '@/lib/locations/journal-branch.js';
 import { requireAuth, handleRouteError } from '@/lib/api-guard.js';
 import { ensureSqliteTable } from '@/lib/db/ensure-sqlite-table.js';
 import { ensureColumn } from '@/lib/db/schema-helpers.js';
@@ -165,6 +167,11 @@ export async function GET(request) {
       params.push(...searchClause.params);
     }
 
+    // Selected branch: expenses owned by it (via their journal). Company-wide = no filter.
+    const scope = await branchFinanceScope(db, request, auth);
+    const branch = documentScopeSql(scope, 'expense', 'e.id', scope.ctx?.access?.defaultLocationId ?? null);
+    if (branch.sql) { conditions.push(branch.sql.replace(/^ AND /, '')); params.push(...branch.params); }
+
     const where = conditions.join(' AND ');
 
     const { rows, pagination } = await paginateQuery(db, {
@@ -182,6 +189,7 @@ export async function GET(request) {
       expenses: rows.map(mapExpenseRow),
       pagination,
       summary: await buildSummary(db, where, params),
+      scope: scopeHeading(scope),
     });
   } catch (error) {
     return handleRouteError(error, 'Failed to fetch expenses');

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code (and any engineer) working in this repository, plus a
-record of the work completed to date. Last updated: **2026-12-08**.
+record of the work completed to date. Last updated: **2026-12-09**.
 
 ## What this is
 
@@ -72,6 +72,7 @@ Browser -> app/ pages & components -> app/api/**/route.js -> lib/ domain service
 ### Core invariants (do not break)
 
 - **One owner per figure.** See `docs/RETAIL_CANONICAL_OWNERSHIP.md`. Sales go through `lib/retail-sales.js`, stock through `lib/retail-inventory.js` (immutable `inventory_movements` ledger; `inventory_balances` is a projection, never written directly), purchasing through `lib/retail-purchasing.js`, returns through `lib/retail-returns.js`.
+- **Branch ownership of journals** lives in `journal_entry_locations`, written only by `postJournal` (and the one-time history backfill). Never add a branch column to journals or edit historical journals to change ownership.
 - **Accounting is derived, never stored.** Every economic event posts one balanced, source-linked journal (`lib/accounting.js`). Key accounts: 1210 Retail Inventory, 1300 AR, 2020 VAT, 2030 Store credit liability, 4010 Sales, 5080 COGS, 5043 Warranty.
 - **Inventory money is in integer cents.** `carrying_value` is the valuation authority; average cost is informational. Allocate remainders deterministically; the final issue/return takes the remaining cents. Follow `docs/INVENTORY_MONETARY_POLICY.md`.
 - **Server is the price authority.** `resolveRetailPrices` / checkout re-evaluate prices and promotions; client totals are previews. Never trust client prices, totals, roles or stock effects.
@@ -90,7 +91,13 @@ Update the relevant doc in the same change as code/schema/config changes. Use IS
 
 ### Release notes maintenance
 
-Whenever a user-facing feature, improvement, bug fix or security update is completed and verified, update `data/release-notes.json` in the same change. Use the actual release date and set `deployment: "production"` for a confirmed deployment. When only development completion is verified, record that date and omit the deployment field. Keep release IDs stable, group related changes under the same release, avoid duplicates and preserve historical records. Use concise language shop owners and employees can understand. Exclude planned or incomplete changes, credentials, sensitive security details and private customer information.
+Whenever a user-facing feature, improvement, bug fix or security update is successfully implemented and verified, update **`release.md`** (root) in the same change, using the standard format (`## [x.y.z] - YYYY-MM-DD`, sections Added / Changed / Fixed / Deprecated / Removed / Security; see `docs/RELEASE_NOTES_ARCHIVE.md`).
+- Use accurate dates, the next appropriate semantic version, and concise wording shop owners and employees can understand.
+- Never add incomplete, planned or unverified work to a published release; keep it under `## [Unreleased]`, which is never imported.
+- Distinguish development completion from a production release: add `Status: production` only for a confirmed deployment.
+- Releases are archived in the database automatically (startup and the Release Notes API). Before removing or replacing a release in `release.md`, confirm it shows on `/admin/release-notes`; the archive keeps it afterwards, and an edited release becomes a new revision.
+- `data/release-notes.json` is frozen legacy history (imported once, no versions). Do not add to it.
+- Exclude credentials, sensitive security details and private customer information.
 
 ## History: work completed to date
 
@@ -269,6 +276,7 @@ Versioned warranty policies, warranty snapshots frozen at sale, eligibility engi
   - A barcode or SKU scan still adds directly. A name search for a product with options opens its size screen.
 - **Current Bill panel.** The cart moved into the right-hand panel, which holds the lines, totals, sale tools, Hold sale and the green Proceed to Checkout. The Bill Payment dialog is unchanged.
 - **Limits.** Images are product-level only (no per-variant images). The Items (F5) browser is kept as a secondary view.
+- **Collection filters (2026-12-09).** Top categories that hold sub-categories (Women, Men…) are pill filters above the grid. `GET /api/admin/pos/catalog?view=collections` ("All") lists their sub-categories directly, and a filter reads `?category=<id>`. The root response carries `filters`. This is presentation only: the hierarchy is unchanged, and the path is kept relative to the filter. Release 1.4.0.
 - **Tests:** `tests/unit/pos-catalog.test.js`.
 
 ### Requirement 8: Hardware integration and printer control panel (2026-12-07)
@@ -344,9 +352,102 @@ Versioned warranty policies, warranty snapshots frozen at sale, eligibility engi
 - **Not built.** Branch transfers, purchasing, receiving, counts and adjustments, returns, voids and exchanges by branch (HQ only), finance by branch (Phase 4, needs approval), franchise (Phase 5).
 - **Tests:** `tests/unit/branch-selling.test.js` (10). Browser-checked on a copy DB: switcher, rail, mobile, dark mode, the bill guard and the cashier view.
 
+### Branch finance, Phase 4 stage 1 (2026-12-09)
+
+- **Approved policy** (owner, 2026-12-09):
+  - Branch tag table: journals are never edited.
+  - Per branch: P&L, ledger, journals and books. BS, TB and CF stay company-wide.
+  - Records with no branch belong to the branch selected at entry, else the main store. Nothing is split.
+- **Tagging.** `journal_entry_locations` (migration `017`). `postJournal` plans the tag before writing and stores it in the same transaction (`lib/locations/journal-branch.js`). `requireAuth` records the branch header in `lib/request-context.js`.
+- **Scoped routes.** Reports filter with `journalScopeSql` / `documentScopeSql`, so no formula changed. Scoped: financial-reports (P&L only), ledger, single journal, expenses (and CSV), receivables, cash variances. Every response carries a `scope` heading shown on the page and in print.
+- **Not built (stage 2).** Payables, purchases, payroll, VAT, bank reconciliation, dashboards, summary/day book, reports, transaction explorer. Branch COGS uses the company-wide average cost.
+- **Details:** `docs/MULTI_LOCATION.md`. **Tests:** `tests/unit/branch-finance.test.js` (11).
+
+### Branch switcher default (2026-12-09)
+
+- The sidebar switcher is shown for every signed-in user, including in single-location shops, where it shows a fixed "Current branch".
+- With no saved choice, `requestSelection` starts at the main location if the user covers it, else at their only location, else "all". A saved choice still wins.
+- Modules other than POS, sales history and registers are still not split by branch. Their pages show the existing "not split by branch yet" notice. Test: `branch-selling.test.js` (11).
+
+### Clubbing: multi-branch online fulfilment, stage 1 (2026-12-09)
+
+- **Approved policy (2026-12-09):** a multi-branch order is consolidated through Transfers into the dispatch branch, which records the one sale. Delivery is staged.
+- **`lib/clubbing.js`** is the only authority for online branch eligibility and compatibility. Several branches are compatible only when one active group contains all of them; compatibility is never transitive. The main store sells online by default, and other branches are off until switched on. Franchise branches and branches with unconfirmed (hybrid) stock cannot be chosen.
+- **Storefront:**
+  - an "Available branches" picker (`components/storefront/branch-picker.jsx`) and `POST /api/storefront/branches`;
+  - bag lines carry `branch_id`, and lines without one are the main store's;
+  - the quote checks stock per line at its branch;
+  - the order freezes `fulfillment_snapshot` and line `location_id`.
+- **Fulfilment:** a branch order uses that branch's open register.
+- **Stage 1 limits:** each order comes from one branch (`MULTI_BRANCH_CHECKOUT = false`). Consolidation is stage 2.
+- **Admin:** `/admin/retail-clubbing` (Inventory › Clubbing) and `/api/admin/clubbing`. Writes need a headquarters admin, and every change is audited in `location_audit_log`.
+- **Schema:** migration `018` (not yet run on PostgreSQL). Release 1.5.0. Details: `docs/MULTI_LOCATION.md`. Tests: `clubbing.test.js` (10).
+
+### Clubbing: store pickup / Click & Collect (2026-12-09)
+
+- **Approved policy (2026-12-09):** the pickup branch is the consolidation point and records the one sale at collection, on its register. Supplying branches transfer the items at cost. Pay at pickup is allowed.
+- **Pickup rules:** `pickupOptions` (in `lib/clubbing.js`) decides who can collect a whole bag. Group `pickup_mode` is ANY, LISTED or OFF, and each branch has its own pickup switch. The customer must choose the branch.
+- **`lib/clubbing-pickup.js`** runs the lifecycle: auto DRAFT transfers, holds that follow dispatch and receipt (hooks in `lib/retail-transfers.js`), READY only when complete, and collection with a pickup code through the canonical `fulfillOrder`.
+- **Desk:** Clubbing › Store pickup orders (`/api/admin/clubbing/pickup`).
+- **Not supported:** pickup fees, multi-branch home delivery.
+- **Schema:** migration `019`. Release 1.6.0. Details: `docs/MULTI_LOCATION.md`. Tests: `clubbing-pickup.test.js` (10).
+
+### Clubbing: global switch (2026-12-10)
+
+- **Setting:** `clubbing_settings.clubbing_enabled` (migration `020`). It is off for new installs and on where groups already exist. Only a headquarters admin can change it, every change is audited, and the toggle is at the top of `/admin/retail-clubbing`.
+- **When off:** `activeGroups` returns no groups, so every clubbing check (compatibility, pickup options, branch picker and checkout) allows a single branch only.
+- **Nothing is lost:** groups and settings are kept, and placed orders finish under their own snapshot.
+- **Release and tests:** release 1.7.0. Tests: `clubbing-pickup.test.js` (11).
+
+### Aayatra brand tokens, Branch Management (2026-12-10)
+
+- **Tokens.** Reusable tokens in `app/globals.css` (`--brand-*`, exposed to Tailwind as `bg-brand-charcoal`, `bg-brand-mint`, `text-brand-teal`, `bg-brand-mint-light`, `bg-brand-gold`, `bg-brand-cloud` and the `*-on-*` text colours). They have staff dark-mode values under `html.dark:has(.erp-app)`.
+- **Scope.** Only the Locations overview uses them so far (`components/locations/locations-workspace.jsx`), as a charcoal summary band, branch cards and Open Branch, which switches scope and opens the dashboard. This is presentation only.
+- **Release:** 1.8.0.
+- **Sidebar (2026-12-10, release 1.10.0):** `.erp-sidebar` and `.erp-mobile-nav` remap their own `--erp-*` tokens to `--sb-*` brand values at the end of `app/globals.css`, with a dark-mode variant. The class hooks in `app-shell.jsx` are `erp-sidebar__head`, `__foot`, `erp-nav-group.is-open`, `.has-active`, `erp-nav-sub`, `erp-nav-badge`, `erp-tools-switch` and `erp-logout`. Navigation logic is unchanged.
+- **Department colours (release 1.12.0):** the sidebar is always dark. Group headings carry `data-dept` (`navSlug(name)`) and items carry `data-nav`/`data-dept`. The one colour map is the "Department colours" block at the end of `app/globals.css`, and heading icons are in `DEPT_ICONS` in `app-shell.jsx`.
+
+### Inter-Branch Transactions (2026-12-10)
+
+- **Approved policy (2026-12-10):** a memo ledger only; it posts no journals.
+- **Where:** Locations & franchises › Inter-Branch Transactions (`/admin/locations/inter-branch`, `lib/inter-branch.js`, `/api/admin/inter-branch`).
+- **What it covers:** stock requests, transfers and returns create ordinary DRAFT Transfers when approved. Fund transfers, expense reimbursements and credit go into the memo ledger, with settlements allocated oldest-first, credit limits, statements (print and CSV), approvals and audit.
+- **Who takes part:** company branches of the main entity only; franchise branches are refused.
+- **Schema, release and tests:** migration `021`. Release 1.9.0. Tests: `inter-branch.test.js` (6).
+
+### Staff primary branch (2026-12-10)
+
+- People › Staff (`/admin/employees`): a required Assigned branch on create and an optional move on edit (`lib/locations/staff-branch.js`). No migration: the primary branch is the staff member's `location_access` location grant with `is_primary = 1`, and moves are logged in `location_audit_log` (`entity_type 'staff_primary_branch'`, with from, to, effective date and reason).
+- Existing staff are derived on read, never written: a flagged grant, else one location grant, else main store for a non-admin with no grants, else "needs review".
+- Only a HQ admin assigns other branches or moves staff. Others may only confirm the main store, which writes no grant. A move ends the old primary grant and keeps extra grants. An admin with implicit HQ access gets an explicit `hq_admin` grant first, so access never shrinks.
+- Payroll, attendance and salary payments carry no branch. Payroll journals are tagged by the selection at entry (approved finance policy), not by the employee's branch. Release 1.14.0. Tests: `staff-branch.test.js` (6).
+
+### Finance › Compare (2026-12-10)
+
+- `/admin/finance-compare` (`lib/branch-compare.js`, `GET /api/admin/finance-compare`): up to 12 branches side by side, chosen on the page without changing the sidebar branch. Admins and accountants with `financial_reports.access`; out-of-access branches return 403.
+- Reuses the executive dashboard (with `placeIds`) and branch-tagged `profitAndLoss`; no new formula and nothing posted. Company-only figures (cash, bank, payables, loans, BS, TB, CF) are `null` and shown as "Company-wide only".
+- Views: table (best/worst, reference difference, drilldowns), charts, period vs previous, ranking, side-by-side P&L. CSV (Excel) and print/PDF. No target system, so no Actual vs Target. Release 1.13.0. Details: `docs/MULTI_LOCATION.md`. Tests: `branch-compare.test.js` (5).
+
+### Branch executive dashboard (2026-12-09)
+
+- `/admin/dashboard` now reads `GET /api/admin/branch-dashboard` (`lib/branch-dashboard.js`), with ranges today, yesterday, 7d, 14d, 30d, month and custom. The scope comes from `branchFinanceScope`, on the server.
+- **Branch mode:** canonical `getExecutiveDashboard` / `getSalesByDimension` with a new optional `placeIds` filter (null leaves the SQL unchanged).
+- **Network mode:** ranking, leaders, branch share and a click-through that switches branch.
+- New dimensions: branch, hour, channel, size, colour. `DonutChart` was added to `components/admin/report-kit.jsx`.
+- No money formula changed. Release 1.3.0. Details: `docs/MULTI_LOCATION.md`. Tests: `branch-finance.test.js` (14).
+
+### Settings menu and release notes archive (2026-12-09)
+
+- **Settings group.** The sidebar Settings entry is a group (General settings, Integration, Notification settings), with the same routes and access rules.
+- **Release notes archive.** `release.md` is the source for new releases. `lib/release-notes/parse.js` validates and parses it, and `lib/release-notes/archive.js` imports it.
+  - Imports run at `server.js` startup and in `GET /api/admin/release-notes` when the file changes. Each import is one transaction, checksum-idempotent, and adds revisions without ever deleting.
+  - Migration `016` (SQLite: `ensureReleaseNotesSchema`) adds `release_notes` and `release_note_revisions`.
+  - The legacy JSON history was migrated with its dates and wording, and no versions were made up. The page and the sidebar "New" dot now read the API.
+  - Policy: `docs/RELEASE_NOTES_ARCHIVE.md`. Tests: `tests/unit/release-notes.test.js` (7).
+
 ## Current status (2026-12-08)
 
-- `npm run test:unit`: **413 / 413 pass** (2026-12-08). `retail-public-security.test.js` was updated: a lapsed online-order hold no longer shows `EXPIRED`, because confirm, fulfil and payment renew it (`renewOrderReservation`).
+- `npm run test:unit`: **474 / 474 pass** (2026-12-10). `retail-public-security.test.js` was updated: a lapsed online-order hold no longer shows `EXPIRED`, because confirm, fulfil and payment renew it (`renewOrderReservation`).
 - 2026-12-08 full-system check on a copy of the dev DB:
   - business flow through the APIs (stale day close, next day, cash, split, retry, hold/cancel, return, void, expense, reports, day close), with journals balanced, stock = movement ledger and carrying value = GL 1210;
   - browser crawl of every storefront, admin and cashier page.
@@ -356,5 +457,5 @@ Versioned warranty policies, warranty snapshots frozen at sale, eligibility engi
 - Integration (Postgres) and E2E suites were not run in this pass. `tests/e2e/phase2b-store.spec.js` looks for `.store-order-status`, which no component renders (already stale before the redesign).
 - `npm run build` passes, and `npm run lint` reports 0 errors.
 - Notifications: API, stream and permission checks were smoke-tested on SQLite. Migrations `009`–`013` have not been run against Postgres yet, and spoken output has not been checked in a real browser or on real hardware.
-- Migration `015` has not been run against PostgreSQL yet.
+- Migrations `015`–`021` have not been run against PostgreSQL yet.
 - Open items carried over from the phase records: the full Settings Center and Team & Role Center, modern Expenses and Banking workspaces, and six-persona browser acceptance. XLSX import is not enabled. No live payment provider is connected: QR payments are verified by staff (Dynamic QR). Fonepay and NEPALPAY are configuration only, and automatic verification has been tested only with a mock provider. Generated QRs have not been scanned with real banking or wallet apps. Multi-location: Phases 1–2 and part of Phase 3 (branch billing, registers and POS stock). Other modules are not split by branch.

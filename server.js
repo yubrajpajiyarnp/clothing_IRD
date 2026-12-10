@@ -37,6 +37,11 @@ app
       const { logPostgresStartupDiagnostics } = await import('./lib/db/postgres.js');
       await logPostgresStartupDiagnostics();
     }
+    // Archive release.md into the database. Never blocks or fails startup; the
+    // Release Notes API retries whenever the file changes.
+    import('./lib/release-notes/archive.js')
+      .then(async ({ syncReleaseArchive }) => syncReleaseArchive((await import('./lib/db/index.js')).default.getInstance()))
+      .catch((err) => console.error('[pos] release notes import skipped', err?.message || err));
 
     server = createServer(async (req, res) => {
       try {

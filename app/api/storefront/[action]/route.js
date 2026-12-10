@@ -5,7 +5,8 @@ import { ensureRetailCommerceSchema } from '@/lib/retail-commerce-schema.js';
 import { ensureRetailSalesSchema } from '@/lib/retail-sales.js';
 import { customerProfilesEnabled } from '@/lib/customer-profile-settings.js';
 import { addProductReview, getProductReviews, getRecentReviewPrompts } from '@/lib/product-reviews.js';
-import { publicCatalog,publicProduct,quoteOnlineCart,commerceError } from '@/lib/retail-storefront.js';
+import { publicCatalog,publicProduct,quoteOnlineCart,commerceError,cleanPublicLines,onlineSettings } from '@/lib/retail-storefront.js';
+import { branchAvailability } from '@/lib/clubbing.js';
 import { storeIdentity,publicBody,rateLimitStore,newSecret,cookieOptions,customerSession,cookieValue,hashToken,registerCustomerProfile,resetCustomerProfilePassword,saveProfileRecoveryPhone } from '@/lib/retail-public-security.js';
 import { publicOrder,publicOrderList,placePublicOrder,cancelPublicOrder,repricePublicOrder,trackPublicOrder,resolvePublicOrder } from '@/lib/retail-public-orders.js';
 import { ensureOrderTrackingSchemaOnce } from '@/lib/retail-order-tracking.js';
@@ -96,6 +97,12 @@ export async function POST(request,context){
       await rateLimitStore(db,'public-track',60);
       await ensureOrderTrackingSchemaOnce(db);
       return reply(await trackPublicOrder(db,body));
+    }
+    // Branches that can supply one exact SKU, and which combine with the bag. No stock quantities are returned.
+    if(action==='branches'){
+      await onlineSettings(db);
+      const bag=Array.isArray(body.lines)&&body.lines.length?cleanPublicLines(body.lines):[];
+      return reply(await branchAvailability(db,{variantId:body.variant_id,quantity:body.quantity,bag}));
     }
     const identity=await storeIdentity(db,request);
     if(action==='renew-payment'){

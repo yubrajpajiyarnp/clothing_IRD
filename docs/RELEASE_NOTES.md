@@ -2,6 +2,19 @@
 
 Newest first. Dates are ISO (Asia/Kathmandu).
 
+## 2026-12-09: Release notes history and Settings menu (v1.0.0)
+
+**Added.**
+
+- Release Notes shows the current version and a Latest badge. Changes are grouped as Added, Changed, Fixed, Deprecated, Removed and Security.
+- Search by version, feature or keyword, and expand or collapse all releases.
+- Corrected notes keep their earlier wording as revisions.
+
+**Changed.**
+
+- Release notes are written in `release.md` and saved to the database automatically. Removing a release from the file does not remove it from the page. See [RELEASE_NOTES_ARCHIVE.md](RELEASE_NOTES_ARCHIVE.md).
+- Settings in the sidebar is a group: General settings, Integration and Notification settings.
+
 ## 2026-12-08: Branch switcher and branch billing
 
 **Added.**

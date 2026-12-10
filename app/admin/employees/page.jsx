@@ -8,6 +8,7 @@ import {
 import PayrollDrawer from '@/components/employees/payroll-drawer';
 import { useToast } from '@/components/ui/toast';
 import { friendlyMessage, friendlyFromError } from '@/lib/friendly-message';
+import Link from 'next/link';
 import { apiJson } from '@/lib/authed-fetch';
 import FieldError, { inputErrorClass } from '@/components/ui/field-error';
 import DateInput from '@/components/ui/date-input.jsx';
@@ -35,7 +36,21 @@ export default function EmployeesPage() {
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Primary branch (People › Staff): branches, counts and the sidebar branch come from the server.
+  const [branchInfo, setBranchInfo] = useState({ branches: [], assignable: [], canAny: false, selected: null });
+  const [branchFilter, setBranchFilter] = useState(null);
+  const [branchSearch, setBranchSearch] = useState('');
+  const [branchHistory, setBranchHistory] = useState([]);
+  const defaultBranch = () => {
+    const ok = (id) => branchInfo.assignable.some((b) => b.id === id);
+    if (branchInfo.selected && ok(branchInfo.selected)) return String(branchInfo.selected);
+    const main = branchInfo.assignable.find((b) => b.is_main) || branchInfo.assignable[0];
+    return main ? String(main.id) : '';
+  };
+
   const [formData, setFormData] = useState({
+    primary_location_id: '',
+    branch_reason: '',
     username: '',
     full_name: '',
     role: 'cashier',
@@ -65,15 +80,12 @@ export default function EmployeesPage() {
 
   const fetchEmployees = async () => {
     try {
-      const token = localStorage.getItem('pos_token');
-      const response = await fetch('/api/admin/employees', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setEmployees(data.employees || []);
-      }
+      // apiJson sends this tab's sidebar branch, so the list can open on that branch.
+      const data = await apiJson('/api/admin/employees');
+      setEmployees(data.employees || []);
+      const branches = data.branches || [];
+      setBranchInfo({ branches, assignable: data.assignable_branches || [], canAny: !!data.can_assign_any_branch, selected: data.selected_location_id ?? null });
+      setBranchFilter((f) => f ?? (data.selected_location_id && branches.length > 1 ? String(data.selected_location_id) : 'all'));
       setLoading(false);
     } catch (error) {
       console.error('Error:', error);
@@ -92,6 +104,7 @@ export default function EmployeesPage() {
       pin: editingEmployee ? (digitsOnly(formData.pin) ? validatePin(formData.pin) : null) : validatePin(formData.pin),
       phone: validatePhone(formData.phone, { required: false }),
       email: validateEmail(formData.email, { required: false }),
+      primary_location_id: !editingEmployee && !formData.primary_location_id ? 'Choose the branch this employee works at.' : null,
     };
     setFormErrors(nextErrors);
     const msg = firstError(nextErrors);
@@ -114,6 +127,10 @@ export default function EmployeesPage() {
         },
         body: JSON.stringify({
           ...formData,
+          // On edit the branch is sent only when it changes (the server records the move).
+          primary_location_id: editingEmployee && String(formData.primary_location_id) === String(editingEmployee.primary_location_id ?? '')
+            ? undefined : formData.primary_location_id || undefined,
+          branch_reason: formData.branch_reason || undefined,
           phone: digitsOnly(formData.phone) || null,
           pin: digitsOnly(formData.pin) || undefined,
         }),
@@ -125,6 +142,8 @@ export default function EmployeesPage() {
         setEditingEmployee(null);
         setFormErrors({});
         setFormData({
+          primary_location_id: '',
+          branch_reason: '',
           username: '',
           full_name: '',
           role: 'cashier',
@@ -197,7 +216,12 @@ export default function EmployeesPage() {
 
   const handleEdit = (employee) => {
     setEditingEmployee(employee);
+    setBranchHistory([]);
+    setBranchSearch('');
+    apiJson(`/api/admin/employees/${employee.id}`).then((d) => setBranchHistory(d.branch_history || [])).catch(() => {});
     setFormData({
+      primary_location_id: employee.primary_location_id != null ? String(employee.primary_location_id) : '',
+      branch_reason: '',
       username: employee.username,
       full_name: employee.full_name,
       role: employee.role,
@@ -303,9 +327,24 @@ export default function EmployeesPage() {
   };
 
   const filteredEmployees = employees.filter((e) =>
-    e.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    e.username.toLowerCase().includes(searchTerm.toLowerCase())
+    (e.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    e.username.toLowerCase().includes(searchTerm.toLowerCase())) &&
+    (!branchFilter || branchFilter === 'all' ? true
+      : branchFilter === 'review' ? e.needs_branch_review
+        : String(e.primary_location_id) === branchFilter)
   );
+  const reviewCount = employees.filter((e) => e.needs_branch_review).length;
+  const branchName = (e) => (e.primary_location_id != null
+    ? `${e.primary_location_name}${e.primary_location_code ? ` (${e.primary_location_code})` : ''}` : null);
+  const editBranchOptions = (() => {
+    const list = [...branchInfo.assignable];
+    if (editingEmployee?.primary_location_id != null && !list.some((b) => b.id === editingEmployee.primary_location_id)) {
+      list.unshift({ id: editingEmployee.primary_location_id, name: editingEmployee.primary_location_name, code: editingEmployee.primary_location_code, locked: true });
+    }
+    const q = branchSearch.trim().toLowerCase();
+    return q ? list.filter((b) => String(formData.primary_location_id) === String(b.id) || `${b.name} ${b.code || ''}`.toLowerCase().includes(q)) : list;
+  })();
+  const branchChanged = editingEmployee && formData.primary_location_id && String(formData.primary_location_id) !== String(editingEmployee.primary_location_id ?? '');
 
   const roleColors = {
     admin: 'bg-purple-100 text-purple-800',
@@ -394,7 +433,11 @@ export default function EmployeesPage() {
               onClick={() => {
                 setShowForm(true);
                 setEditingEmployee(null);
+                setBranchSearch('');
+                setFormErrors({});
                 setFormData({
+                  primary_location_id: defaultBranch(),
+                  branch_reason: '',
                   username: '',
                   full_name: '',
                   role: 'cashier',
@@ -416,8 +459,23 @@ export default function EmployeesPage() {
             </button>
           </div>
 
-          <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6">
-            <div className="relative">
+          <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6 flex flex-col gap-3 sm:flex-row">
+            <label className="sm:w-72">
+              <span className="sr-only">Branch</span>
+              <select
+                value={branchFilter || 'all'}
+                onChange={(e) => setBranchFilter(e.target.value)}
+                aria-label="Filter by assigned branch"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-gray-400"
+              >
+                <option value="all">All branches ({employees.length})</option>
+                {branchInfo.branches.map((b) => (
+                  <option key={b.id} value={String(b.id)}>{b.name}{b.code ? ` (${b.code})` : ''} · {b.employee_count}</option>
+                ))}
+                {reviewCount > 0 && <option value="review">No branch: needs review · {reviewCount}</option>}
+              </select>
+            </label>
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-3 text-gray-700 w-5 h-5" />
               <input
                 type="text"
@@ -530,6 +588,73 @@ export default function EmployeesPage() {
 
                   <div className="rounded-xl border border-gray-200 p-4">
                     <p className="mb-3 text-sm font-semibold text-gray-900">Employment &amp; payroll</p>
+                    <div className="mb-4">
+                      <label htmlFor="emp-branch" className="block text-sm font-medium text-gray-900 mb-2">
+                        Assigned branch{!editingEmployee && <span className="text-red-600"> *</span>}
+                      </label>
+                      {(branchInfo.assignable.length > 8) && (
+                        <input
+                          type="search"
+                          value={branchSearch}
+                          onChange={(e) => setBranchSearch(e.target.value)}
+                          placeholder="Search branches"
+                          aria-label="Search branches"
+                          className="mb-2 w-full px-4 py-2 border border-gray-300 rounded-lg text-gray-900"
+                        />
+                      )}
+                      <select
+                        id="emp-branch"
+                        value={formData.primary_location_id}
+                        onChange={(e) => setFormData({ ...formData, primary_location_id: e.target.value })}
+                        aria-invalid={!!formErrors.primary_location_id}
+                        className={inputErrorClass(!!formErrors.primary_location_id, 'w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-brand-teal')}
+                      >
+                        <option value="">{editingEmployee ? 'Not assigned (needs review)' : 'Choose a branch'}</option>
+                        {editBranchOptions.map((b) => (
+                          <option key={b.id} value={String(b.id)} disabled={b.locked}>
+                            {b.name}{b.code ? ` (${b.code})` : ''}{b.is_main ? ' · Main' : ''}{b.locked ? ' · current' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <FieldError message={formErrors.primary_location_id} />
+                      <p className="mt-1 text-xs text-gray-500">
+                        Their main workplace. Other branches they may use are set in{' '}
+                        <Link href="/admin/locations/access" className="font-medium text-brand-teal underline">Staff location access</Link>.
+                        {!branchInfo.canAny && ' Only a headquarters administrator can assign staff to other branches.'}
+                      </p>
+                      {editingEmployee?.primary_basis && editingEmployee.primary_basis !== 'assigned' && !branchChanged && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          {editingEmployee.primary_basis === 'default' ? 'Works at the main store by default (no branch grants).' : 'Taken from their only branch access.'}
+                        </p>
+                      )}
+                      {branchChanged && (
+                        <div className="mt-3 rounded-lg bg-brand-mint-light p-3">
+                          <label htmlFor="emp-branch-reason" className="block text-sm font-medium text-gray-900 mb-1">Reason for the move (optional)</label>
+                          <input
+                            id="emp-branch-reason"
+                            type="text"
+                            maxLength={200}
+                            value={formData.branch_reason}
+                            onChange={(e) => setFormData({ ...formData, branch_reason: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900"
+                            placeholder="e.g. Transferred to open the new branch"
+                          />
+                          <p className="mt-1 text-xs text-gray-600">Takes effect today. Past sales, attendance and payroll stay with the branch they were recorded at.</p>
+                        </div>
+                      )}
+                      {editingEmployee && branchHistory.length > 0 && (
+                        <details className="mt-3 text-sm">
+                          <summary className="cursor-pointer font-medium text-gray-700">Branch history ({branchHistory.length})</summary>
+                          <ul className="mt-2 space-y-1 text-xs text-gray-600">
+                            {branchHistory.map((h) => (
+                              <li key={h.id}>
+                                {h.effective_date}: {h.from ? `${h.from} → ` : ''}{h.to || 'branch removed'}{h.by ? ` · by ${h.by}` : ''}{h.reason ? ` · ${h.reason}` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div>
                         <label className="block text-sm font-medium text-gray-900 mb-2">Job title</label>
@@ -763,6 +888,7 @@ export default function EmployeesPage() {
                       </span>
                     )}
                   </div>
+                  <p className="mb-3 text-xs text-gray-600">Branch: {branchName(employee) || (employee.headquarters ? 'Headquarters · no branch' : 'Needs review')}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -822,6 +948,7 @@ export default function EmployeesPage() {
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Employee</th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Username</th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Role</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Branch</th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Contact</th>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Status</th>
                     <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Actions</th>
@@ -851,6 +978,9 @@ export default function EmployeesPage() {
                             {[employee.designation_name, employee.department_name].filter(Boolean).join(' · ')}
                           </p>
                         )}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-700">
+                        {branchName(employee) || <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{employee.headquarters ? 'Headquarters · no branch' : 'Needs review'}</span>}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-700">
                         {employee.email && <div>{employee.email}</div>}

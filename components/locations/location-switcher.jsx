@@ -65,7 +65,7 @@ function OptionIcon({ option }) {
 
 /**
  * Directly under the sidebar branding. `rail` = collapsed sidebar (icon only,
- * menu opens to the side). Hidden for single-location businesses.
+ * menu opens to the side). A single-location business sees its one store.
  */
 export function BranchSwitcher({ state, change, rail = false, isDirty }) {
   const [open, setOpen] = useState(false);
@@ -93,7 +93,7 @@ export function BranchSwitcher({ state, change, rail = false, isDirty }) {
   }, [open]);
   useEffect(() => { setActive(0); }, [query, open]);
 
-  if (!state || state.location_count <= 1) return null;
+  if (!state) return null;
   const current = state.current;
   const name = current.branch?.name || current.label;
   const searchable = options.length > 6;

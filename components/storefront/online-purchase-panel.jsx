@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { addToBag } from '@/lib/store-bag.js';
 import { formatCurrency } from '@/lib/currency';
 import VariantOptions, { firstVariantId, priceRange } from './variant-options.jsx';
+import BranchPicker from './branch-picker.jsx';
 
 export function ProductGallery({ images, name }) {
   const photos = [...new Set(images.filter(Boolean))];
@@ -29,6 +30,8 @@ export default function OnlinePurchasePanel({ product }) {
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
   const [added, setAdded] = useState(false);
+  const [branchId, setBranchId] = useState(null);
+  const [bagVersion, setBagVersion] = useState(0);
   const variant = product.variants.find((item) => item.id === selectedId);
   const available = Math.floor(Number(variant?.available || 0));
 
@@ -40,9 +43,10 @@ export default function OnlinePurchasePanel({ product }) {
   }
 
   function add(checkout = false) {
-    const result = addToBag(selectedId, quantity, available);
+    const result = addToBag(selectedId, quantity, available, branchId);
     setMessage(result.message);
     setAdded(result.ok);
+    if (result.ok) setBagVersion((v) => v + 1);
     if (result.ok && checkout) router.push('/store/cart');
   }
 
@@ -52,8 +56,9 @@ export default function OnlinePurchasePanel({ product }) {
     {variant && <p className="online-purchase-stock" data-available={available > 0}>{available > 0 ? `${available} available to order` : 'Currently out of stock'}</p>}
     <VariantOptions variants={product.variants} selectedId={selectedId} onSelect={choose} className="online-purchase-options" />
     <label className="online-purchase-quantity">Quantity<input type="number" min="1" max={Math.min(99, Math.max(1, available))} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(99, Math.floor(Number(event.target.value) || 1))))} /></label>
-    <div className="online-purchase-actions"><button type="button" className="sf-btn sf-btn-primary" disabled={!available || quantity > available} onClick={() => add(false)}>Add to bag</button><button type="button" className="sf-btn sf-btn-dark" disabled={!available || quantity > available} onClick={() => add(true)}>Buy now</button></div>
+    <BranchPicker variantId={selectedId} quantity={quantity} value={branchId} onChange={setBranchId} bagVersion={bagVersion} />
+    <div className="online-purchase-actions"><button type="button" className="sf-btn sf-btn-primary" disabled={!available || quantity > available || !branchId} onClick={() => add(false)}>Add to bag</button><button type="button" className="sf-btn sf-btn-dark" disabled={!available || quantity > available || !branchId} onClick={() => add(true)}>Buy now</button></div>
     <p className="online-purchase-message" role="status">{message}{added && <> <Link href="/store/cart">View bag and checkout →</Link></>}</p>
-    <p className="online-purchase-footnote">The final price and stock are checked again at checkout. Choose store collection when placing your order.</p>
+    <p className="online-purchase-footnote">The final price and stock are checked again at checkout. Collection and delivery are from the branch you choose.</p>
   </section>;
 }

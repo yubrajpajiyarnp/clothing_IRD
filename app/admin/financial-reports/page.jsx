@@ -16,7 +16,7 @@ import { money } from '@/components/accounting/ledger-table';
 import DateInput from '@/components/ui/date-input.jsx';
 import { useAuth } from '@/lib/auth-context';
 import {
-  Breadcrumb, GroupRows, ReportToolbar, ResultRow, StatementSheet, StatementTable, ViewSwitch,
+  Breadcrumb, GroupRows, ReportScopeContext, ReportToolbar, ResultRow, StatementSheet, StatementTable, ViewSwitch,
   periodText, statementAmount, useExpansion, useReportView,
 } from '@/components/accounting/report-kit';
 
@@ -35,6 +35,7 @@ function FinancialReportsInner({params}) {
   const [tab, setTab] = useState(TABS.some(t=>t.id===params.get('report')) ? params.get('report') : 'pnl');
   const [range, setRange] = useState({ from: params.get('from') || '', to: params.get('to') || '' });
   const [data, setData] = useState(null);
+  const [reportScope, setReportScope] = useState(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useReportView(user?.role === 'accountant' ? 'accountant' : 'owner');
   const [search, setSearch] = useState('');
@@ -46,12 +47,13 @@ function FinancialReportsInner({params}) {
     let active = true;
     setLoading(true);
     setData(null);
+    setReportScope(null);
     const q = new URLSearchParams({ report: tab });
     if ((tab === 'pnl' || tab === 'cash-flow') && range.from) q.set('from', range.from);
     if (range.to) q.set('to', range.to);
     apiJson(`/api/admin/financial-reports?${q}`)
       .then((d) => {
-        if (active) setData(d.report || null);
+        if (active) { setData(d.report || null); setReportScope(d.scope || null); }
       })
       .catch((e) => {
         if (active) addToast(friendlyFromError(e, 'load_failed'));
@@ -77,7 +79,7 @@ function FinancialReportsInner({params}) {
 
   const body = loading ? (
     <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-gray-500">Building report…</div>
-  ) : tab === 'pnl' ? (
+  ) : <ReportScopeContext.Provider value={reportScope}>{tab === 'pnl' ? (
     <PnL {...common} showOperating={params.get('focus') === 'operating'} />
   ) : tab === 'balance-sheet' ? (
     <BalanceSheet {...common} />
@@ -85,7 +87,7 @@ function FinancialReportsInner({params}) {
     <CashFlow {...common} />
   ) : (
     <TrialBalance {...common} />
-  );
+  )}</ReportScopeContext.Provider>;
 
   return (
     <AdminLayout>

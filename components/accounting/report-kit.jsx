@@ -6,7 +6,7 @@
  * reporting API (lib/accounting-reports.js); these components only format,
  * group (by fields the API already returns), filter by text and expand/collapse.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight, Maximize2, Minimize2, Printer, Search } from 'lucide-react';
 import { money } from '@/components/accounting/ledger-table';
@@ -96,13 +96,42 @@ export function ReportToolbar({ search, onSearch, expansion, fullScreen, onFullS
 }
 
 /** The statement sheet: centred heading block like a printed statement. */
+/**
+ * The scope the server says it used for a report (entity, branch, currency,
+ * generation time). Pages provide it; every StatementSheet and ReportScopeLine
+ * prints it, so a heading can only name what the data actually covers.
+ */
+export const ReportScopeContext = createContext(null);
+
+export function ReportScopeLine({ scope: given, className = '' }) {
+  const fromContext = useContext(ReportScopeContext);
+  const scope = given || fromContext;
+  if (!scope) return null;
+  const branch = scope.company_wide ? 'All locations (company-wide)' : `${scope.branch}${scope.branch_code ? ` (${scope.branch_code})` : ''}`;
+  const generated = scope.generated_at ? new Date(scope.generated_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kathmandu' }) : null;
+  return (
+    <div className={className}>
+      <p className="text-xs text-gray-600" data-report-scope>
+        <span className="font-semibold text-gray-800">Branch: {branch}</span> · Amounts in {scope.currency || 'NPR'}{generated ? ` · Generated ${generated}` : ''}
+      </p>
+      {scope.per_branch === false && scope.branch_selected && (
+        <p role="note" className="mx-auto mt-2 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          This statement is company-wide. It cannot be produced for {scope.branch_selected} alone, because branch balances would need inter-branch accounting.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function StatementSheet({ entity, title, period, note, children }) {
+  const scope = useContext(ReportScopeContext);
   return (
     <article data-report-root className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm print:rounded-none print:border-0 print:shadow-none">
       <header className="border-b border-gray-200 px-6 py-5 text-center">
-        {entity && <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-500">{entity}</p>}
+        {(scope?.entity || entity) && <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-500">{scope?.entity || entity}</p>}
         <h2 className="mt-1 text-xl font-semibold text-gray-900">{title}</h2>
         <p className="mt-0.5 text-sm text-gray-600">{period}</p>
+        <ReportScopeLine className="mt-1" />
         {note && <p className="mt-1 text-xs text-gray-500">{note}</p>}
       </header>
       {children}

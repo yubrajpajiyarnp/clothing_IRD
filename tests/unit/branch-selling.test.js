@@ -223,3 +223,17 @@ test('franchise stores cannot bill or hold stock here', async () => {
   assert.equal(res.status, 409);
   assert.equal((await res.json()).code, 'branch_not_sellable');
 });
+
+test('with no saved choice the switcher starts at the main store; branch-only staff start at their branch', async () => {
+  await db.run('DELETE FROM location_preferences WHERE user_id IN (?, ?)', [s.admin.id, s.ktmCashier.id]);
+  const admin = await (await scopeRoute.GET(req('/api/admin/locations/scope', s.adminT))).json();
+  assert.equal(admin.current.value, `location:${admin.legacy_location.id}`);
+  assert.equal(admin.current.branch.is_main, true);
+  assert.ok(admin.options.some((o) => o.value === `location:${s.ktm}`), 'other authorized branches stay listed');
+  const ktm = await (await scopeRoute.GET(req('/api/admin/locations/scope', s.ktmT))).json();
+  assert.equal(ktm.current.value, `location:${s.ktm}`);
+  assert.ok(!ktm.options.some((o) => o.value === `location:${admin.legacy_location.id}`), 'the main store is not offered to branch-only staff');
+  // A saved choice still wins over the default.
+  await scopeRoute.PUT(req('/api/admin/locations/scope', s.adminT, { method: 'PUT', body: JSON.stringify({ scope: 'all' }) }));
+  assert.equal((await (await scopeRoute.GET(req('/api/admin/locations/scope', s.adminT))).json()).current.value, 'all');
+});

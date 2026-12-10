@@ -8,6 +8,7 @@ import { addToBag } from '@/lib/store-bag.js';
 import { storeFetch } from './store-api.js';
 import WishlistButton from '@/components/storefront/wishlist-button.jsx';
 import VariantOptions, { firstVariantId, priceRange } from '@/components/storefront/variant-options.jsx';
+import BranchPicker from '@/components/storefront/branch-picker.jsx';
 
 const cash = (value) => `Rs ${Number(value || 0).toLocaleString('en-NP', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const variantLabel = (variant) => variant.attributes?.length
@@ -23,6 +24,8 @@ export default function Product({ initial, preview = false }) {
   const [message, setMessage] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [branchId, setBranchId] = useState(null);
+  const [bagVersion, setBagVersion] = useState(0);
   const variant = product.variants.find((item) => item.id === selected);
   const available = Math.floor(Number(variant?.available || 0));
   const forVariant = product.images.filter((item) => item.variant_id != null && Number(item.variant_id) === Number(selected));
@@ -32,8 +35,9 @@ export default function Product({ initial, preview = false }) {
 
   function choose(id) { setSelected(id); setPhoto(null); setQuantity(1); setMessage(''); }
   function add(buyNow = false) {
-    const result = addToBag(selected, quantity, available);
+    const result = addToBag(selected, quantity, available, branchId);
     setMessage(result.message);
+    if (result.ok) setBagVersion((v) => v + 1);
     if (result.ok && buyNow) router.push('/store/cart');
   }
   async function loadOptions() {
@@ -59,7 +63,7 @@ export default function Product({ initial, preview = false }) {
         <VariantOptions variants={product.variants} selectedId={selected} onSelect={choose} className="store-options" />
         {product.has_more && <button className="store-more-options" type="button" disabled={loading} onClick={loadOptions}>{loading ? 'Loading…' : 'View more variants'}</button>}
         {variant && <p className="store-stock" data-available={available > 0} role="status">{available > 0 ? `${available} available to order` : 'Currently out of stock'} · {variantLabel(variant)}</p>}
-        <div className="store-purchase-row"><label>Quantity<input type="number" min="1" max={Math.min(99, Math.max(1, available))} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(99, Math.floor(Number(event.target.value) || 1))))} /></label><button className="store-primary" type="button" disabled={preview || !available || quantity > available} onClick={() => add(false)}>Add to bag</button><button className="store-buy-now" type="button" disabled={preview || !available || quantity > available} onClick={() => add(true)}>Buy now</button></div>
+        <BranchPicker variantId={selected} quantity={quantity} value={branchId} onChange={setBranchId} disabled={preview} bagVersion={bagVersion} /><div className="store-purchase-row"><label>Quantity<input type="number" min="1" max={Math.min(99, Math.max(1, available))} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(99, Math.floor(Number(event.target.value) || 1))))} /></label><button className="store-primary" type="button" disabled={preview || !available || quantity > available || !branchId} onClick={() => add(false)}>Add to bag</button><button className="store-buy-now" type="button" disabled={preview || !available || quantity > available || !branchId} onClick={() => add(true)}>Buy now</button></div>
         <p className="store-order-message" role="status">{message} {message === 'Added to your bag.' && <Link href="/store/cart">View bag →</Link>}</p>
         <WishlistButton className="sf-wish-inline" withLabel product={{ id: product.id, href: `/store/product/${product.slug || product.id}`, name: product.title, image: product.images[0]?.url || '', price: variant?.price?.unit_price ?? product.variants[0]?.price?.unit_price ?? 0, label: product.brand || '' }} />
         <p className="store-note">Final price and availability are confirmed at checkout.</p>

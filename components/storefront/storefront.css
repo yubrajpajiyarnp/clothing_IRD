@@ -952,3 +952,13 @@
   .sf .store-track .no-print, .sf .store-track-panel#support, .sf .store-crumbs, .sf .store-icon-link { display: none !important; }
   .sf .store-track-panel { break-inside: avoid; }
 }
+
+/* Available branches (Clubbing): shared by every theme. */
+.sf .branch-picker { display: grid; gap: 0.35rem; }
+.sf .branch-picker label { display: grid; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; }
+.sf .branch-picker select { min-height: var(--sf-control); padding: 0 0.75rem; border: 1px solid var(--sf-line-strong); border-radius: var(--sf-radius); background: var(--sf-surface, var(--sf-bg)); color: var(--sf-ink); font: inherit; }
+.sf .branch-picker select:disabled { opacity: 0.6; }
+.sf .branch-picker-note { color: var(--sf-muted); font-size: 0.82rem; }
+.sf .store-cart-branch { color: var(--sf-muted); font-size: 0.82rem; }
+.sf .store-cart-branch select { margin-left: 0.35rem; min-height: 2rem; border: 1px solid var(--sf-line-strong); border-radius: var(--sf-radius); background: var(--sf-surface, var(--sf-bg)); color: var(--sf-ink); font: inherit; }
+.sf .store-fulfilment-note { padding: 0.75rem; border: 1px solid var(--sf-line); border-radius: var(--sf-radius); font-size: 0.85rem; }

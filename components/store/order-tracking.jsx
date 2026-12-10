@@ -191,7 +191,10 @@ export function OrderView({ data, id, track, busy, reason, setReason, onAct, onR
             {d.partner && <div><dt>Delivery partner</dt><dd>{d.partner}</dd></div>}
             {d.tracking_number && <div><dt>Courier tracking</dt><dd>{d.tracking_number}</dd></div>}
             {d.remarks && <div><dt>Remarks</dt><dd>{d.remarks}</dd></div>}
-            {data.fulfillment_type === 'PICKUP'
+            {data.supplying_branches?.length > 0 && <div><dt>{data.fulfillment_type === 'PICKUP' ? 'Supplied by' : 'Sent from'}</dt><dd>{data.supplying_branches.join(', ')}</dd></div>}
+            {data.pickup_branch && <div><dt>Collect from</dt><dd><strong>{data.pickup_branch.name}</strong>{data.pickup_branch.address ? <><br />{data.pickup_branch.address}</> : null}{data.pickup_branch.hours ? <><br />Hours: {data.pickup_branch.hours}</> : null}{data.pickup_branch.instructions ? <><br />{data.pickup_branch.instructions}</> : null}</dd></div>}
+            {data.pickup_code && <div><dt>Pickup code</dt><dd><strong className="store-pickup-code">{data.pickup_code}</strong><br /><small>Show this code at the counter. Keep it private.</small></dd></div>}
+            {data.fulfillment_type === 'PICKUP' && !data.pickup_branch
               ? <div><dt>Pickup</dt><dd>{data.pickup_instructions || 'Collect from our store when your order is ready.'}</dd></div>
               : data.shipping_address && <div><dt>Deliver to</dt><dd>{data.shipping_address}</dd></div>}
           </dl>
